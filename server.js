@@ -21,6 +21,7 @@ const CFG = {
   chips: [5, 25, 100, 500, 1000],
   betSeconds: 15,
   turnSeconds: 15,
+  insuranceSeconds: 7,
   payoutPauseMs: 5500,
   dealDelayMs: 420,
 };
@@ -148,7 +149,7 @@ class Table {
         if (!p) return null;
         return {
           key: p.key, name: p.name, bal: this.bal(p), bets: p.bets, ready: p.ready,
-          connected: p.connected, side: p.side, net: p.net,
+          connected: p.connected, side: p.side, net: p.net, ins: p.ins || 0, insAnswered: !!p.insAnswered,
           hands: p.hands.map((h) => ({
             cards: h.cards, bet: h.bet, doubled: h.doubled, split: h.split,
             result: h.result, payout: h.payout, total: handTotal(h.cards), natural: this.isNatural(p, h),
@@ -286,7 +287,7 @@ class Table {
       const p = k && this.players.get(k);
       if (p && p.bets.main >= CFG.minBet) {
         p.hands = [{ cards: [], bet: p.bets.main, doubled: false, split: false, done: false, result: null, payout: 0 }];
-        p.side = null; p.net = null;
+        p.side = null; p.net = null; p.ins = 0; p.insAnswered = false;
         p.last = { ...p.bets };
         order.push(p);
       }
@@ -317,6 +318,25 @@ class Table {
     }
     this.push();
     await sleep(700);
+    // dealer shows an Ace: offer insurance (pays 2:1) before the peek
+    if (up.r === 'A') {
+      this.phase = 'insurance';
+      this.busy = false;
+      this.fx('insurance');
+      await new Promise((res) => { this.insDone = res; this.setTimer(CFG.insuranceSeconds, res); this.push(); });
+      this.insDone = null;
+      this.clearTimer();
+      this.phase = 'dealing';
+      this.busy = true;
+      const dbj = handTotal(this.dealer).t === 21;
+      for (const p of order) {
+        if (!p.ins) continue;
+        if (dbj) { this.addBal(p, p.ins * 3); this.fx('side', { seat: p.seat, name: p.name, kind: 'Insurance', win: p.ins * 2 }); }
+      }
+      this.fx(dbj ? 'peekbj' : 'peekno');
+      this.push();
+      await sleep(900);
+    }
     // dealer peeks with an Ace or ten showing
     if ((up.r === 'A' || cardVal(up) === 10) && handTotal(this.dealer).t === 21) {
       this.hole = false;
@@ -330,6 +350,20 @@ class Table {
     this.phase = 'playing';
     this.busy = false;
     this.nextTurn();
+  }
+
+  insure(p, yes) {
+    if (this.phase !== 'insurance' || !p.hands.length || p.insAnswered) return;
+    p.insAnswered = true;
+    if (yes) {
+      const cost = p.hands[0].bet / 2;
+      if (this.bal(p) < cost) { p.insAnswered = false; return 'Not enough balance for insurance'; }
+      this.addBal(p, -cost); p.ins = cost;
+      this.fx('chip', { seat: p.seat });
+    }
+    const left = this.participants().filter(({ p: x }) => x.connected && !x.insAnswered);
+    this.push();
+    if (!left.length && this.insDone) this.insDone();
   }
 
   current() {
@@ -426,7 +460,8 @@ class Table {
     this.clearTimer();
     const dt = handTotal(this.dealer).t;
     for (const { p } of this.participants()) {
-      let staked = p.last.pp + p.last.t3, back = 0;
+      let staked = p.last.pp + p.last.t3 + (p.ins || 0), back = 0;
+      if (p.ins && dealerBJ) back += p.ins * 3;
       if (p.side?.pp?.win) back += p.side.pp.win + p.last.pp;
       if (p.side?.t3?.win) back += p.side.t3.win + p.last.t3;
       for (const h of p.hands) {
@@ -456,7 +491,7 @@ class Table {
     this.busy = false;
     this.dealer = []; this.hole = true; this.turn = null;
     for (const [k, p] of this.players) {
-      p.hands = []; p.side = null; p.bets = { main: 0, pp: 0, t3: 0 }; p.stack = []; p.ready = false;
+      p.hands = []; p.side = null; p.ins = 0; p.insAnswered = false; p.bets = { main: 0, pp: 0, t3: 0 }; p.stack = []; p.ready = false;
       if (!p.connected) {
         if (p.seat !== null) this.seats[p.seat] = null;
         this.players.delete(k);
@@ -535,6 +570,7 @@ io.on('connection', (socket) => {
   on('double2x', (t, p) => t.rebet(p, 2));
   on('ready', (t, p) => t.setReady(p));
   on('rebuy', (t, p) => t.rebuy(p));
+  on('insure', (t, p, a) => t.insure(p, !!a.yes));
   on('act', (t, p, a) => (['hit', 'stand', 'double', 'split'].includes(a.a) ? t.action(p, a.a) : undefined));
   on('chat', (t, p, a) => {
     const now = Date.now();
@@ -549,4 +585,4 @@ io.on('connection', (socket) => {
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, '0.0.0.0', () => console.log(`Arza Live Blackjack on http://localhost:${PORT}`));
 
-module.exports = { perfectPairs, twentyOnePlus3, handTotal };
+module.exports = { perfectPairs, twentyOnePlus3, handTotal, getTable };

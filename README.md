@@ -4,8 +4,8 @@ Multiplayer live-style blackjack for you and your friends, using **play money on
 
 - Red-felt studio table with 7 boxes, an animated dealer, a shoe and a discard tray
 - Everyone who opens the link types a name, gets **$1,000**, takes a box, and sees every other player's bets, cards and results live
-- Main bet + **Perfect Pairs** (25:1 / 12:1 / 6:1) + **21+3** (100 / 40 / 30 / 10 / 5 to 1)
-- Hit, Stand, Double, Split (up to 4 hands), 15-second turn timer, betting countdown, Rebet / 2× / Undo
+- Main bet + **Insurance** (2:1) + **Perfect Pairs** (25:1 / 12:1 / 6:1) + **21+3** (100 / 40 / 30 / 10 / 5 to 1)
+- Live-casino controls: chip tray with Undo / Rebet / Double, round Double · Hit · Stand · Split buttons, 15-second betting and decision timers
 - 8-deck shoe shuffled on the server with a cut card; blackjack pays 3:2; dealer stands on all 17s and peeks with A or 10
 - Synthesised sound effects, room ambience, dealer voice (browser speech), table chat, optional basic-strategy hint
 - Balances are saved to `data.json`, so a refresh or reconnect keeps your chips

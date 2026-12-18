@@ -36,7 +36,6 @@
     <div class="brand"><div class="live-pill"><i></i>LIVE</div><b>Arza Live Blackjack</b><span id="tableName" class="muted"></span></div>
     <div class="top-r">
       <span class="muted" id="online"></span>
-      <div class="bal"><small>Balance</small><b id="myBal">$0</b></div>
       <button class="icon" id="btnChat" aria-label="Chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg><span id="chatDot" class="dot" hidden></span></button>
       <button class="icon" id="btnInfo" aria-label="Rules and payouts"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
       <button class="icon" id="btnSound" aria-label="Sound on or off"><svg viewBox="0 0 24 24"><path d="M4 10h4l5-4v12l-5-4H4z"/><path id="waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
@@ -123,7 +122,7 @@
         <rect x="-20" y="292" width="1240" height="3" fill="#d8b46a" opacity=".5"/>
         <text class="felt-big"><textPath href="#arc1" startOffset="50%" text-anchor="middle">BLACKJACK PAYS 3 TO 2</textPath></text>
         <text class="felt-mid"><textPath href="#arc2" startOffset="50%" text-anchor="middle">Dealer must stand on 17 and must draw to 16</textPath></text>
-        <text class="felt-small"><textPath href="#arc3" startOffset="50%" text-anchor="middle">PERFECT PAIRS PAYS UP TO 25 TO 1  ·  21+3 PAYS UP TO 100 TO 1</textPath></text>
+        <text class="felt-small"><textPath href="#arc3" startOffset="50%" text-anchor="middle">INSURANCE PAYS 2 TO 1  ·  PERFECT PAIRS 25 TO 1  ·  21+3 100 TO 1</textPath></text>
       </svg>
 
       <!-- shoe & discard -->
@@ -142,9 +141,13 @@
   <div class="hud" id="hud">
     <div class="status">
       <span id="statusText">Connecting…</span>
+      <b id="secs" class="secs"></b>
       <div class="tbar"><i id="tfill"></i></div>
     </div>
-    <div id="controls" class="controls"></div>
+    <div class="bar">
+      <div class="wallet"><div><small>BALANCE</small><b id="myBal">$0</b></div><div><small>TOTAL BET</small><b id="myBet">$0</b></div></div>
+      <div id="controls" class="controls"></div>
+    </div>
   </div>
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
@@ -168,7 +171,7 @@
           <h3>Blackjack</h3>
           <ul>
             <li>8 decks, reshuffled at the cut card</li>
-            <li>Blackjack pays 3:2, insurance not offered</li>
+            <li>Blackjack pays 3:2, insurance pays 2:1 when the dealer shows an Ace</li>
             <li>Dealer stands on all 17s, peeks with A or 10</li>
             <li>Double on any first two cards, also after split</li>
             <li>Split up to 4 hands, split aces get one card</li>

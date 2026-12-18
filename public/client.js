@@ -164,7 +164,7 @@
     } else {
       const mineSeat = myIdx();
       const canMove = mineSeat === -1 || !S.seats[mineSeat].hands.length;
-      plate = canMove ? `<button class="sit-btn" data-sit="${i}">SIT HERE</button>` : `<div class="plate"><b class="muted">Box ${i + 1}</b><small class="muted">open</small></div>`;
+      plate = canMove ? `<button class="sit-btn" data-sit="${i}">SIT HERE</button>` : `<div class="plate"><b class="muted">Seat ${i + 1}</b><small class="muted">open</small></div>`;
     }
     return `<div class="${cls}" style="${style}"><div class="hands">${side}${hands}</div>${spots}${plate}</div>`;
   }
@@ -242,13 +242,14 @@
     switch (S.phase) {
       case 'betting':
         if (!mine) return 'Pick a free box to sit down';
-        if (!timerEnd) return 'Place your bets — the round starts with the first chip';
-        return `Place your bets · ${secs}s`;
-      case 'dealing': return 'No more bets · dealing';
+        if (!timerEnd) return 'Place your bets';
+        return 'Place your bets';
+      case 'dealing': return 'Bets closed';
+      case 'insurance': return 'Insurance?';
       case 'playing': {
         const t = S.turn && S.seats[S.turn.seat];
         if (!t) return 'Playing';
-        return isMe(S.turn.seat) ? `Your decision · ${secs}s` : `${t.name} is deciding · ${secs}s`;
+        return isMe(S.turn.seat) ? 'Make your decision' : `${t.name} is deciding`;
       }
       case 'dealer': return 'Dealer plays';
       case 'payout':
@@ -296,38 +297,46 @@
   function renderHUD() {
     const mi = myIdx(), mine = mi >= 0 ? S.seats[mi] : null;
     const el = $('controls');
+    const totalBet = mine ? (mine.hands.length ? mine.hands.reduce((a, h) => a + h.bet, 0) + mine.bets.pp + mine.bets.t3 + (mine.ins || 0) : mine.bets.main + mine.bets.pp + mine.bets.t3) : 0;
+    $('myBet').textContent = money(totalBet);
     let html = '';
+    const rnd = (attrs, icon, label, cls = '', dis = false) => `<button class="rnd ${cls}" ${attrs} ${dis ? 'disabled' : ''}><span class="ic">${icon}</span><small>${label}</small></button>`;
     if (!mine) {
       const free = S.seats.map((x, i) => (x ? null : i)).filter((x) => x !== null);
       html = free.length
-        ? `<div class="info-line">Tap <b>SIT HERE</b> on the table, or pick a box:</div><div class="group">${free.map((i) => `<button class="btn" data-sit="${i}">Box ${i + 1}</button>`).join('')}</div>`
-        : `<div class="info-line">The table is full — you're watching. Try another table name to open a new one.</div>`;
+        ? `<div class="info-line">Tap <b>SIT HERE</b> on the table, or pick a seat:</div><div class="group">${free.map((i) => `<button class="btn" data-sit="${i}">Seat ${i + 1}</button>`).join('')}</div>`
+        : `<div class="info-line">The table is full — you're watching. Use another table name to open a new one.</div>`;
     } else if (S.phase === 'betting') {
       const total = mine.bets.main + mine.bets.pp + mine.bets.t3;
       if (mine.bal < cfg.minBet && !total) {
-        html = `<div class="info-line">You're out of chips.</div><button class="btn gold" data-a="rebuy">Get another ${money(cfg.start)}</button><button class="btn" data-a="standUp">Leave box</button>`;
+        html = `<div class="info-line">You're out of chips.</div><div class="group"><button class="btn gold" data-a="rebuy">Get another ${money(cfg.start)}</button><button class="btn" data-a="standUp">Leave seat</button></div>`;
       } else {
-        html = `<div class="rack">${cfg.chips.map((v) => `<button class="${v === chipSel ? 'sel' : ''}" data-chip="${v}" aria-label="Chip ${v}" ${v > mine.bal ? 'disabled' : ''}><i class="chip c${v}"></i><span>${v >= 1000 ? v / 1000 + 'K' : v}</span></button>`).join('')}</div>
-        <div class="seg">${[['main', 'Main'], ['pp', 'Perfect Pairs'], ['t3', '21+3']].map(([k, l]) => `<button class="${target === k ? 'on' : ''}" data-target="${k}">${l}</button>`).join('')}</div>
-        <div class="group">
-          <button class="btn gold" data-a="place">Bet ${money(chipSel)}</button>
-          <button class="btn" data-a="undo" ${total ? '' : 'disabled'}>Undo</button>
-          <button class="btn" data-a="clear" ${total ? '' : 'disabled'}>Clear</button>
-          <button class="btn" data-a="rebet">Rebet</button>
-          <button class="btn" data-a="double2x" ${total ? '' : 'disabled'}>2×</button>
-          <button class="btn gold" data-a="ready" ${mine.bets.main >= cfg.minBet && !mine.ready ? '' : 'disabled'}>${mine.ready ? 'Ready ✓' : 'Deal'}</button>
-          <button class="btn" data-a="standUp" ${total ? 'disabled' : ''}>Leave box</button>
-        </div>`;
+        const right = total ? rnd('data-a="double2x"', '×2', 'Double', 'gold') : rnd('data-a="rebet"', '↻', 'Rebet', '', !mine.last && false);
+        html = `<div class="ctray">
+            ${rnd('data-a="undo"', '↶', 'Undo', '', !total)}
+            <div class="rack">${cfg.chips.map((v) => `<button class="${v === chipSel ? 'sel' : ''}" data-chip="${v}" aria-label="Chip ${v}" ${v > mine.bal ? 'disabled' : ''}><i class="chip c${v}"></i><span>${v >= 1000 ? v / 1000 + 'K' : v}</span></button>`).join('')}</div>
+            ${right}
+          </div>
+          <div class="mybox">
+            ${[['pp', 'PP', 'side'], ['main', 'BET', 'main'], ['t3', '21+3', 'side']].map(([k, l, c]) => `<button class="mspot ${c}" data-spot="${k}" data-seat="${mi}"><small>${l}</small><b>${mine.bets[k] ? money(mine.bets[k]) : '+'}</b></button>`).join('')}
+            <button class="link" data-a="standUp" ${total ? 'disabled' : ''}>Leave seat</button>
+          </div>`;
       }
+    } else if (S.phase === 'insurance' && mine.hands.length) {
+      const cost = mine.hands[0].bet / 2;
+      html = mine.insAnswered
+        ? `<div class="info-line">${mine.ins ? 'Insured for <b>' + money(mine.ins) + '</b>' : 'No insurance'} · waiting for other players</div>`
+        : `<div class="info-line">Dealer shows an Ace. Insurance costs <b>${money(cost)}</b> and pays 2:1 if the dealer has blackjack.</div>
+           <div class="group acts">${rnd('data-ins="1"', '✓', 'Insure', 'gold', mine.bal < cost)}${rnd('data-ins="0"', '✕', 'No thanks', 'stand')}</div>`;
     } else if (S.phase === 'playing' && isMe(S.turn?.seat)) {
       const h = mine.hands[S.turn.hand];
       const vs = `<div class="info-line">You: ${cardsText(h.cards)} <b>${fmtTotal(h.total)}</b> &nbsp;·&nbsp; Dealer: ${cardsText(S.dealer.cards)}</div>`;
       const tip = hint ? `<div class="info-line hint">Basic strategy says: <b>${advice(mine, h)}</b></div>` : '';
       html = `${vs}${tip}<div class="group acts">
-        <button class="btn hit" data-act="hit">Hit</button>
-        <button class="btn stand" data-act="stand">Stand</button>
-        <button class="btn dbl" data-act="double" ${canDouble(mine, h) ? '' : 'disabled'}>Double</button>
-        <button class="btn spl" data-act="split" ${canSplit(mine, h) ? '' : 'disabled'}>Split</button></div>`;
+        ${rnd('data-act="double"', '×2', 'Double', 'gold', !canDouble(mine, h))}
+        ${rnd('data-act="hit"', '+', 'Hit', 'hit')}
+        ${rnd('data-act="stand"', '−', 'Stand', 'stand')}
+        ${rnd('data-act="split"', '⇆', 'Split', 'spl', !canSplit(mine, h))}</div>`;
     } else {
       const parts = [];
       if (mine.hands.length) parts.push('You: ' + mine.hands.map((h) => cardsText(h.cards) + ' <b>' + fmtTotal(h.total, true) + '</b>').join(' · '));
@@ -337,6 +346,7 @@
     }
     el.innerHTML = html;
     $('statusText').textContent = statusText();
+    $('hud').dataset.phase = S.phase;
     requestAnimationFrame(fit);
   }
 
@@ -358,6 +368,7 @@
       return;
     }
     if (b.dataset.act) { send('act', { a: b.dataset.act }); return; }
+    if (b.dataset.ins != null) { send('insure', { yes: b.dataset.ins === '1' }); return; }
     const a = b.dataset.a;
     if (a === 'place') send('bet', { spot: target, amount: chipSel });
     else if (a) send(a);
@@ -368,7 +379,7 @@
     if (S.phase === 'playing' && isMe(S.turn?.seat)) {
       const m = { h: 'hit', s: 'stand', d: 'double', p: 'split' }[k];
       if (m) send('act', { a: m });
-    } else if (S.phase === 'betting' && k === ' ') { e.preventDefault(); send('ready'); }
+    }
   });
 
   /* ---------------- fx: sounds, voice, banners ---------------- */
@@ -389,6 +400,9 @@
       case 'nomore': banner('NO MORE BETS'); Sound.say('No more bets.'); break;
       case 'bets': if (myIdx() >= 0) { banner('PLACE YOUR BETS'); Sound.say('Place your bets, please.'); } break;
       case 'turn': if (isMe(e.seat)) { Sound.play('turn'); toast('Your turn'); } break;
+      case 'insurance': banner('INSURANCE?'); Sound.say('Insurance?'); if (myIdx() >= 0 && S && S.seats[myIdx()]?.hands.length) Sound.play('turn'); break;
+      case 'peekno': Sound.say('Dealer does not have blackjack.'); break;
+      case 'peekbj': break;
       case 'bust': Sound.play('bust'); break;
       case 'side': toast(`${e.name}: ${e.kind}! +${money(e.win)}`, 'big'); Sound.play('big'); Sound.say(e.kind + '!'); break;
       case 'dealerbj': banner('DEALER BLACKJACK'); Sound.say('Dealer has blackjack.'); break;
@@ -429,7 +443,8 @@
     if (sec !== lastSec) {
       lastSec = sec;
       $('statusText').textContent = statusText();
-      const mineActive = (S.phase === 'betting' && myIdx() >= 0) || (S.phase === 'playing' && isMe(S.turn?.seat));
+      $('secs').textContent = left > 0 ? sec : '';
+      const mineActive = (S.phase === 'betting' && myIdx() >= 0) || (S.phase === 'playing' && isMe(S.turn?.seat)) || S.phase === 'insurance';
       if (left > 0 && sec <= 5 && mineActive) Sound.play('tick');
     }
   }

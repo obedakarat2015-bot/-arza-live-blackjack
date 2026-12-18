@@ -1,7 +1,7 @@
 // Starts the server, seats two players, plays full rounds and checks the money adds up.
 const assert = require('assert');
 process.env.PORT = process.env.PORT || '3999';
-const { perfectPairs, twentyOnePlus3 } = require('../server.js');
+const { perfectPairs, twentyOnePlus3, getTable } = require('../server.js');
 const { io } = require('socket.io-client');
 
 const c = (r, s) => ({ r, s });
@@ -38,6 +38,7 @@ function player(name, seat) {
         s.emit('bet', { spot: 't3', amount: 5 });
         setTimeout(() => s.emit('ready'), 100);
       }
+      if (st.phase === 'insurance' && mine.hands.length && !mine.insAnswered) { p.sawIns = true; s.emit('insure', { yes: true }); }
       if (st.phase === 'playing' && st.turn && st.turn.seat === seat) {
         const h = mine.hands[st.turn.hand];
         s.emit('act', { a: h.total.t < 15 ? 'hit' : 'stand' });
@@ -48,13 +49,17 @@ function player(name, seat) {
 }
 (async () => {
   await new Promise((r) => setTimeout(r, 400));
+  // rig the first round: dealer shows an Ace and has blackjack, so insurance is offered and paid
+  const tb = getTable(table);
+  tb.shoe.push(c('K', 'S'), c('9', 'C'), c('7', 'D'), c('A', 'H'), c('5', 'C'), c('10', 'D'));
   const a = await player('Alice', 0), b = await player('Bob', 3);
-  const deadline = Date.now() + 90000;
-  while ((a.rounds < 4 || b.rounds < 4) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200));
-  assert(a.rounds >= 4 && b.rounds >= 4, 'rounds did not finish');
+  const deadline = Date.now() + 240000;
+  while ((a.rounds < 5 || b.rounds < 5) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200));
+  assert(a.sawIns && b.sawIns, 'insurance not offered');
+  assert(a.rounds >= 5 && b.rounds >= 5, 'rounds did not finish');
   for (const p of [a, b]) {
     const bal = p.state.online.find((x) => x.key === p.name.toLowerCase()).bal;
-    console.log(p.name, 'rounds', p.rounds, 'net', p.net, 'balance', bal, 'errors', p.errs);
+    console.log(p.name, 'insurance offered', !!p.sawIns, 'rounds', p.rounds, 'net', p.net, 'balance', bal, 'errors', p.errs);
     assert.equal(bal, 1000 + p.net, 'balance does not match net results');
   }
   console.log('multiplayer rounds ok');
