@@ -63,49 +63,64 @@
       <!-- dealer -->
       <svg class="dealer" id="dealerFig" viewBox="0 0 400 330" aria-hidden="true">
         <defs>
-          <radialGradient id="skin" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#f3c9a4"/><stop offset="1" stop-color="#cf9772"/></radialGradient>
-          <linearGradient id="vest" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#26262b"/><stop offset="1" stop-color="#0d0d10"/></linearGradient>
-          <linearGradient id="shirt" x1="0" x2="1"><stop offset="0" stop-color="#dfe3ea"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#d4d8df"/></linearGradient>
-          <linearGradient id="hair" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3a2318"/><stop offset="1" stop-color="#1c0f09"/></linearGradient>
+          <radialGradient id="skin" cx="46%" cy="38%" r="70%"><stop offset="0" stop-color="#f6d3b6"/><stop offset=".7" stop-color="#e3b08d"/><stop offset="1" stop-color="#c98f6c"/></radialGradient>
+          <linearGradient id="neck" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c58b68"/><stop offset=".5" stop-color="#e0ad8a"/><stop offset="1" stop-color="#e8b996"/></linearGradient>
+          <linearGradient id="hair" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#4a2a1a"/><stop offset=".5" stop-color="#2a160d"/><stop offset="1" stop-color="#160a05"/></linearGradient>
+          <linearGradient id="top" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1c1c22"/><stop offset="1" stop-color="#08080b"/></linearGradient>
+          <linearGradient id="sheer" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="rgba(20,20,26,.78)"/><stop offset="1" stop-color="rgba(10,10,14,.92)"/></linearGradient>
+          <radialGradient id="lip" cx="50%" cy="40%" r="60%"><stop offset="0" stop-color="#d4434c"/><stop offset="1" stop-color="#9e2430"/></radialGradient>
+          <radialGradient id="iris" cx="45%" cy="40%" r="60%"><stop offset="0" stop-color="#7a4a26"/><stop offset="1" stop-color="#2a1608"/></radialGradient>
         </defs>
-        <ellipse cx="200" cy="330" rx="190" ry="26" fill="rgba(0,0,0,.35)"/>
+        <ellipse cx="200" cy="332" rx="180" ry="24" fill="rgba(0,0,0,.35)"/>
         <g class="breath">
-          <!-- arms / sleeves -->
-          <path d="M92 232 C60 250 46 290 44 330 L120 330 C118 300 124 270 134 250 Z" fill="url(#shirt)"/>
-          <path d="M308 232 C340 250 354 290 356 330 L280 330 C282 300 276 270 266 250 Z" fill="url(#shirt)"/>
-          <!-- torso shirt -->
-          <path d="M100 228 C130 206 166 198 200 198 C234 198 270 206 300 228 C312 262 316 300 318 330 L82 330 C84 300 88 262 100 228 Z" fill="url(#shirt)"/>
-          <!-- vest -->
-          <path d="M104 232 C128 214 160 206 186 204 L200 262 L214 204 C240 206 272 214 296 232 C306 266 310 300 312 330 L88 330 C90 300 94 266 104 232 Z" fill="url(#vest)"/>
-          <path d="M200 262 L186 204 L176 206 L194 300 Z M200 262 L214 204 L224 206 L206 300 Z" fill="#1b1b20"/>
-          <circle cx="200" cy="282" r="3" fill="#b9975a"/><circle cx="200" cy="304" r="3" fill="#b9975a"/>
-          <rect x="236" y="250" width="40" height="11" rx="2" fill="#c9a55a"/>
-          <!-- neck & collar -->
-          <path d="M182 160 L218 160 L220 204 L180 204 Z" fill="#d9a37e"/>
-          <path d="M178 196 L200 214 L222 196 L218 190 L200 204 L182 190 Z" fill="#fff"/>
-          <!-- bow tie -->
-          <path d="M200 208 L176 198 L176 220 Z M200 208 L224 198 L224 220 Z" fill="#0b0b0d"/>
-          <rect x="194" y="203" width="12" height="11" rx="3" fill="#18181c"/>
+          <!-- hair behind the shoulders -->
+          <path d="M138 96 C126 160 128 230 118 290 L176 286 L178 150 Z" fill="url(#hair)"/>
+          <path d="M262 96 C274 160 272 230 282 290 L224 286 L222 150 Z" fill="url(#hair)"/>
+          <!-- sheer sleeves and arms -->
+          <path d="M104 236 C76 254 62 292 58 332 L126 332 C126 304 130 276 140 256 Z" fill="url(#sheer)"/>
+          <path d="M296 236 C324 254 338 292 342 332 L274 332 C274 304 270 276 260 256 Z" fill="url(#sheer)"/>
+          <path d="M70 300 C80 296 96 300 104 306 M330 300 C320 296 304 300 296 306" stroke="rgba(255,255,255,.07)" stroke-width="10" fill="none"/>
+          <!-- top -->
+          <path d="M112 230 C138 212 166 206 200 206 C234 206 262 212 288 230 C300 262 304 300 306 332 L94 332 C96 300 100 262 112 230 Z" fill="url(#top)"/>
+          <path d="M172 214 C182 236 218 236 228 214 C218 220 182 220 172 214 Z" fill="url(#neck)"/>
+          <path d="M150 262 C168 254 232 254 250 262" stroke="rgba(255,255,255,.08)" stroke-width="2" fill="none"/>
+          <rect x="230" y="262" width="34" height="9" rx="2" fill="#d6b36a"/>
+          <!-- neck -->
+          <path d="M184 160 L216 160 C216 186 220 204 228 214 C214 224 186 224 172 214 C180 204 184 186 184 160 Z" fill="url(#neck)"/>
           <!-- head -->
           <g class="head">
-            <ellipse cx="200" cy="112" rx="47" ry="57" fill="url(#skin)"/>
-            <ellipse cx="153" cy="118" rx="8" ry="13" fill="#d59d78"/>
-            <ellipse cx="247" cy="118" rx="8" ry="13" fill="#d59d78"/>
-            <!-- hair -->
-            <circle cx="200" cy="44" r="22" fill="url(#hair)"/>
-            <path d="M151 112 C146 70 168 50 200 50 C232 50 254 70 249 112 C244 92 232 78 214 74 C196 86 172 90 158 96 C154 100 152 106 151 112 Z" fill="url(#hair)"/>
+            <path d="M156 108 C156 70 176 52 200 52 C224 52 244 70 244 108 C244 140 228 166 200 172 C172 166 156 140 156 108 Z" fill="url(#skin)"/>
+            <ellipse cx="156" cy="116" rx="6" ry="11" fill="#d9a07c"/>
+            <ellipse cx="244" cy="116" rx="6" ry="11" fill="#d9a07c"/>
+            <circle cx="156" cy="130" r="2.6" fill="#e9c77a"/><circle cx="244" cy="130" r="2.6" fill="#e9c77a"/>
+            <!-- hair on top, side part -->
+            <path d="M150 112 C142 64 172 40 204 42 C238 44 258 70 250 116 C246 92 236 74 220 66 C204 80 178 86 160 84 C154 92 151 102 150 112 Z" fill="url(#hair)"/>
+            <path d="M206 46 C226 52 242 66 246 90" stroke="rgba(255,220,190,.18)" stroke-width="3" fill="none" stroke-linecap="round"/>
+            <path d="M150 112 C146 140 150 170 142 200 L150 204 C158 176 156 140 158 118 Z" fill="url(#hair)"/>
+            <path d="M250 116 C254 140 250 170 258 200 L250 204 C242 176 244 140 242 118 Z" fill="url(#hair)"/>
             <!-- brows -->
-            <path d="M172 98 Q182 92 192 97" stroke="#2a170e" stroke-width="3.2" fill="none" stroke-linecap="round"/>
-            <path d="M208 97 Q218 92 228 98" stroke="#2a170e" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+            <path d="M172 98 Q182 92 193 96" stroke="#2a1508" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+            <path d="M207 96 Q218 92 228 98" stroke="#2a1508" stroke-width="2.8" fill="none" stroke-linecap="round"/>
             <!-- eyes -->
             <g class="eyes">
-              <ellipse cx="182" cy="112" rx="6.5" ry="4.6" fill="#fff"/><circle cx="182" cy="112.5" r="3.4" fill="#3b2515"/>
-              <ellipse cx="218" cy="112" rx="6.5" ry="4.6" fill="#fff"/><circle cx="218" cy="112.5" r="3.4" fill="#3b2515"/>
+              <path d="M172 112 Q182 104 192 112 Q182 117 172 112 Z" fill="#fff"/>
+              <path d="M208 112 Q218 104 228 112 Q218 117 208 112 Z" fill="#fff"/>
+              <circle cx="182" cy="111.5" r="4" fill="url(#iris)"/><circle cx="218" cy="111.5" r="4" fill="url(#iris)"/>
+              <circle cx="182" cy="111.5" r="1.8" fill="#0d0603"/><circle cx="218" cy="111.5" r="1.8" fill="#0d0603"/>
+              <circle cx="183.4" cy="110" r="1.1" fill="#fff"/><circle cx="219.4" cy="110" r="1.1" fill="#fff"/>
+              <path d="M170 111 Q182 102 194 111" stroke="#140904" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+              <path d="M206 111 Q218 102 230 111" stroke="#140904" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+              <path d="M170 111 L167 108 M230 111 L233 108" stroke="#140904" stroke-width="1.6" stroke-linecap="round"/>
             </g>
-            <path d="M199 118 Q195 132 200 136 Q204 137 206 134" stroke="#b47a56" stroke-width="2.4" fill="none" stroke-linecap="round"/>
-            <path d="M186 148 Q200 156 214 148 Q200 152 186 148 Z" fill="#b5524e" stroke="#9c3f3b" stroke-width="2" stroke-linejoin="round"/>
-            <ellipse cx="172" cy="134" rx="9" ry="5" fill="#e79b86" opacity=".35"/>
-            <ellipse cx="228" cy="134" rx="9" ry="5" fill="#e79b86" opacity=".35"/>
+            <!-- nose -->
+            <path d="M200 116 C198 126 196 132 199 135 C202 136 205 135 206 133" stroke="#b97d5b" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+            <!-- lips -->
+            <path d="M188 148 C193 144 197 145 200 146.5 C203 145 207 144 212 148 C206 154 194 154 188 148 Z" fill="url(#lip)"/>
+            <path d="M188 148 C196 149.5 204 149.5 212 148" stroke="#7d1a24" stroke-width="1" fill="none"/>
+            <ellipse cx="203" cy="151" rx="3" ry="1" fill="#fff" opacity=".25"/>
+            <!-- blush -->
+            <ellipse cx="172" cy="132" rx="10" ry="6" fill="#ec8e83" opacity=".28"/>
+            <ellipse cx="228" cy="132" rx="10" ry="6" fill="#ec8e83" opacity=".28"/>
           </g>
         </g>
       </svg>
@@ -146,6 +161,7 @@
       <div id="seats"></div>
       <div id="banner" class="banner" hidden></div>
     </div>
+    <button id="leaders" class="leaders" hidden aria-label="Leaderboard"></button>
   </div>
 
   <!-- ============ HUD ============ -->
@@ -171,7 +187,7 @@
       <p id="lastChat" class="lastchat"></p>
       <div class="foot-info">
         <div><span>Total Bet <b id="footBet">$0</b></span><span>Balance <b id="footBal">$0</b></span></div>
-        <div class="r"><span id="footTime" class="muted"></span><span><span id="footTable">Dr Joker</span> <b>$5–5,000</b></span></div>
+        <div class="r"><span id="footTime" class="muted"></span><span><span id="footTable">Dr Joker</span> <b>$5–100,000</b></span></div>
       </div>
     </div>
   </div>
@@ -200,7 +216,8 @@
             <li>Dealer stands on all 17s, peeks with A or 10</li>
             <li>Double on any first two cards, also after split</li>
             <li>Split up to 4 hands, split aces get one card</li>
-            <li>Bet $5 – $5,000 · side bets up to $500</li>
+            <li>Bet $5 – $100,000 · side bets up to $5,000</li>
+            <li>Play up to 4 seats at once</li>
           </ul>
         </div>
         <div>

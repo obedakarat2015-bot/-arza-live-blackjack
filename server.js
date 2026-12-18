@@ -16,9 +16,10 @@ const CFG = {
   decks: 8,
   startBalance: 1000,
   minBet: 5,
-  maxBet: 5000,
-  maxSide: 500,
-  chips: [5, 25, 100, 500, 1000],
+  maxBet: 100000,
+  maxSide: 5000,
+  maxSeatsPerPlayer: 4,
+  chips: [5, 25, 100, 500, 1000, 5000, 25000],
   betSeconds: 15,
   turnSeconds: 15,
   insuranceSeconds: 7,
@@ -90,7 +91,7 @@ const tables = new Map();
 class Table {
   constructor(id) {
     this.id = id;
-    this.seats = Array(CFG.seats).fill(null); // player keys
+    this.boxes = Array(CFG.seats).fill(null); // one box per seat, a player may own up to CFG.maxSeatsPerPlayer
     this.players = new Map(); // key -> player
     this.phase = 'betting';
     this.timerEnd = 0;
@@ -101,6 +102,7 @@ class Table {
     this.turn = null; // {seat, hand}
     this.round = 0;
     this.busy = false;
+    this.insDone = null;
     this.newShoe();
   }
   get room() { return 'table:' + this.id; }
@@ -113,18 +115,18 @@ class Table {
     for (let i = a.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
     this.shoe = a;
     this.shoeTotal = a.length;
-    // cut card somewhere between 20% and 30% from the end
-    this.cutAt = Math.floor(a.length * (0.2 + crypto.randomInt(100) / 1000));
+    this.cutAt = Math.floor(a.length * (0.2 + crypto.randomInt(100) / 1000)); // cut card 20–30% from the end
   }
   draw() { if (!this.shoe.length) this.newShoe(); return this.shoe.pop(); }
 
   bal(p) { return accounts[p.key].bal; }
   addBal(p, n) { accounts[p.key].bal = Math.round((accounts[p.key].bal + n) * 100) / 100; persist(); }
 
-  participants() {
-    return this.seats.map((k, i) => ({ k, i })).filter(({ k }) => k && this.players.get(k)?.hands.length)
-      .map(({ k, i }) => ({ p: this.players.get(k), seat: i }));
-  }
+  owner(b) { return b && this.players.get(b.key); }
+  myBoxes(p) { return this.boxes.filter((b) => b && b.key === p.key); }
+  inRound(p) { return this.myBoxes(p).some((b) => b.hands.length); }
+  active() { return this.boxes.filter((b) => b && b.hands.length); }
+  newBox(i, key) { return { i, key, bets: { main: 0, pp: 0, t3: 0 }, last: null, hands: [], side: null, ins: 0, insAnswered: false, net: null }; }
 
   /* ---------- public snapshot ---------- */
   state() {
@@ -142,17 +144,17 @@ class Table {
         total: this.dealer.length ? handTotal(this.hole ? [this.dealer[0]] : this.dealer) : null,
       },
       turn: this.turn,
-      online: [...this.players.values()].filter((p) => p.connected).map((p) => ({ key: p.key, name: p.name, bal: this.bal(p), seat: p.seat })),
-      seats: this.seats.map((k) => {
-        if (!k) return null;
-        const p = this.players.get(k);
-        if (!p) return null;
+      online: [...this.players.values()].filter((p) => p.connected).map((p) => ({ key: p.key, name: p.name, bal: this.bal(p), seats: this.myBoxes(p).map((b) => b.i) })),
+      leaders: leaderboard(),
+      seats: this.boxes.map((b) => {
+        const p = this.owner(b);
+        if (!b || !p) return null;
         return {
-          key: p.key, name: p.name, bal: this.bal(p), bets: p.bets, ready: p.ready,
-          connected: p.connected, side: p.side, net: p.net, ins: p.ins || 0, insAnswered: !!p.insAnswered,
-          hands: p.hands.map((h) => ({
+          key: p.key, name: p.name, bal: this.bal(p), bets: b.bets, connected: p.connected,
+          side: b.side, net: b.net, ins: b.ins, insAnswered: b.insAnswered,
+          hands: b.hands.map((h) => ({
             cards: h.cards, bet: h.bet, doubled: h.doubled, split: h.split,
-            result: h.result, payout: h.payout, total: handTotal(h.cards), natural: this.isNatural(p, h),
+            result: h.result, payout: h.payout, total: handTotal(h.cards), natural: this.isNatural(b, h),
           })),
         };
       }),
@@ -168,88 +170,81 @@ class Table {
   }
   clearTimer() { clearTimeout(this.timer); this.timer = null; this.timerEnd = 0; this.timerTotal = 0; }
 
-  isNatural(p, h) { return p.hands.length === 1 && !h.split && h.cards.length === 2 && handTotal(h.cards).t === 21; }
+  isNatural(b, h) { return b.hands.length === 1 && !h.split && h.cards.length === 2 && handTotal(h.cards).t === 21; }
 
-  /* ---------- seating & betting ---------- */
+  /* ---------- seats & bets ---------- */
   sit(p, seat) {
     if (!Number.isInteger(seat) || seat < 0 || seat >= CFG.seats) return 'Invalid seat';
-    if (this.seats[seat]) return 'Seat is taken';
-    if (p.seat !== null) {
-      if (p.hands.length) return 'You can\'t change seats mid-hand';
-      this.refund(p);
-      this.seats[p.seat] = null;
-    }
-    this.seats[seat] = p.key;
-    p.seat = seat;
+    if (this.boxes[seat]) return 'Seat is taken';
+    if (this.myBoxes(p).length >= CFG.maxSeatsPerPlayer) return `You can play up to ${CFG.maxSeatsPerPlayer} seats`;
+    this.boxes[seat] = this.newBox(seat, p.key);
     this.fx('sit', { seat, name: p.name });
     this.push();
   }
-  stand(p) {
-    if (p.seat === null) return;
-    if (p.hands.length) return 'Wait for the hand to finish';
-    this.refund(p);
-    this.seats[p.seat] = null;
-    p.seat = null;
+  standUp(p, seat) {
+    const list = Number.isInteger(seat) ? [this.boxes[seat]].filter((b) => b && b.key === p.key) : this.myBoxes(p);
+    for (const b of list) {
+      if (b.hands.length) return 'Wait for the hand to finish';
+      this.refundBox(p, b);
+      this.boxes[b.i] = null;
+    }
+    p.stack = p.stack.filter(([s]) => this.boxes[s] && this.boxes[s].key === p.key);
     this.push();
   }
-  refund(p) {
-    const tot = p.bets.main + p.bets.pp + p.bets.t3;
+  refundBox(p, b) {
+    const tot = b.bets.main + b.bets.pp + b.bets.t3;
     if (tot && this.phase === 'betting') this.addBal(p, tot);
-    p.bets = { main: 0, pp: 0, t3: 0 };
-    p.stack = [];
-    p.ready = false;
+    b.bets = { main: 0, pp: 0, t3: 0 };
   }
-  bet(p, spot, amount) {
+  startTimerIfNeeded() { if (!this.timerEnd) this.setTimer(CFG.betSeconds, () => this.closeBets()); }
+  bet(p, seat, spot, amount) {
     if (this.phase !== 'betting') return 'Bets are closed';
-    if (p.seat === null) return 'Take a seat first';
+    const b = this.boxes[seat];
+    if (!b || b.key !== p.key) return 'Take this seat first';
     if (!['main', 'pp', 't3'].includes(spot)) return 'Invalid bet spot';
     if (!CFG.chips.includes(amount)) return 'Invalid chip';
     if (this.bal(p) < amount) return 'Not enough balance';
     const cap = spot === 'main' ? CFG.maxBet : CFG.maxSide;
-    if (p.bets[spot] + amount > cap) return `Max bet here is $${cap}`;
+    if (b.bets[spot] + amount > cap) return `Max bet here is $${cap.toLocaleString('en-US')}`;
     this.addBal(p, -amount);
-    p.bets[spot] += amount;
-    p.stack.push([spot, amount]);
-    p.ready = false;
-    this.fx('chip', { seat: p.seat });
-    if (!this.timerEnd) this.setTimer(CFG.betSeconds, () => this.closeBets());
+    b.bets[spot] += amount;
+    p.stack.push([seat, spot, amount]);
+    this.fx('chip', { seat });
+    this.startTimerIfNeeded();
     this.push();
   }
   undo(p) {
     if (this.phase !== 'betting' || !p.stack.length) return;
-    const [spot, amount] = p.stack.pop();
-    p.bets[spot] -= amount;
-    this.addBal(p, amount);
-    p.ready = false;
+    const [seat, spot, amount] = p.stack.pop();
+    const b = this.boxes[seat];
+    if (b && b.key === p.key && b.bets[spot] >= amount) { b.bets[spot] -= amount; this.addBal(p, amount); }
     this.push();
   }
-  clearBets(p) { if (this.phase === 'betting') { this.refund(p); this.push(); } }
-  rebet(p, mult = 1) {
-    if (this.phase !== 'betting' || p.seat === null) return;
-    const src = mult === 2 ? { ...p.bets } : p.last;
-    if (!src) return 'No previous bet';
-    const add = { main: src.main * (mult === 2 ? 1 : 1), pp: src.pp, t3: src.t3 };
-    const need = add.main + add.pp + add.t3;
-    if (!need) return;
+  clearBets(p) {
+    if (this.phase !== 'betting') return;
+    for (const b of this.myBoxes(p)) this.refundBox(p, b);
+    p.stack = [];
+    this.push();
+  }
+  rebet(p, double) {
+    if (this.phase !== 'betting') return;
+    const boxes = this.myBoxes(p);
+    const plan = boxes.map((b) => ({ b, add: double ? { ...b.bets } : b.last || p.lastBet || null })).filter((x) => x.add);
+    const need = plan.reduce((a, { add }) => a + add.main + add.pp + add.t3, 0);
+    if (!need) return double ? undefined : 'No previous bet';
     if (this.bal(p) < need) return 'Not enough balance';
-    if (p.bets.main + add.main > CFG.maxBet || p.bets.pp + add.pp > CFG.maxSide || p.bets.t3 + add.t3 > CFG.maxSide) return 'Over the table limit';
+    for (const { b, add } of plan) {
+      if (b.bets.main + add.main > CFG.maxBet || b.bets.pp + add.pp > CFG.maxSide || b.bets.t3 + add.t3 > CFG.maxSide) return 'Over the table limit';
+    }
     this.addBal(p, -need);
-    for (const s of ['main', 'pp', 't3']) { if (add[s]) { p.bets[s] += add[s]; p.stack.push([s, add[s]]); } }
-    // stack entries may not be chip sizes after rebet; that is fine for undo
-    this.fx('chip', { seat: p.seat });
-    if (!this.timerEnd) this.setTimer(CFG.betSeconds, () => this.closeBets());
+    for (const { b, add } of plan) for (const s of ['main', 'pp', 't3']) if (add[s]) { b.bets[s] += add[s]; p.stack.push([b.i, s, add[s]]); }
+    this.fx('chip', { seat: boxes[0].i });
+    this.startTimerIfNeeded();
     this.push();
-  }
-  setReady(p) {
-    if (this.phase !== 'betting' || !p.bets.main) return;
-    p.ready = true;
-    const betting = this.seats.map((k) => k && this.players.get(k)).filter((x) => x && x.bets.main > 0);
-    if (betting.length && betting.every((x) => x.ready)) this.closeBets();
-    else this.push();
   }
   rebuy(p) {
     if (this.bal(p) >= CFG.minBet) return 'You still have chips';
-    if (p.hands.length || p.bets.main + p.bets.pp + p.bets.t3) return 'Wait for the hand to finish';
+    if (this.inRound(p) || this.myBoxes(p).some((b) => b.bets.main + b.bets.pp + b.bets.t3)) return 'Wait for the hand to finish';
     accounts[p.key].bal = CFG.startBalance; persist();
     this.fx('rebuy', { name: p.name });
     this.push();
@@ -260,10 +255,10 @@ class Table {
     if (this.phase !== 'betting') return;
     this.clearTimer();
     let any = false;
-    for (const k of this.seats) {
-      const p = k && this.players.get(k);
-      if (!p) continue;
-      if (p.bets.main < CFG.minBet) { this.refund(p); continue; }
+    for (const b of this.boxes) {
+      if (!b) continue;
+      const p = this.owner(b);
+      if (b.bets.main < CFG.minBet) { if (p) this.refundBox(p, b); continue; }
       any = true;
     }
     if (!any) { this.push(); return; }
@@ -275,50 +270,46 @@ class Table {
     this.round++;
     this.busy = true;
     this.fx('nomore');
+    for (const p of this.players.values()) p.stack = [];
     if (this.shoe.length < this.cutAt) {
-      this.newShoe();
-      this.fx('shuffle');
-      this.push();
-      await sleep(2200);
+      this.newShoe(); this.fx('shuffle'); this.push(); await sleep(2200);
     }
     this.dealer = []; this.hole = true; this.turn = null;
-    const order = [];
-    this.seats.forEach((k, i) => {
-      const p = k && this.players.get(k);
-      if (p && p.bets.main >= CFG.minBet) {
-        p.hands = [{ cards: [], bet: p.bets.main, doubled: false, split: false, done: false, result: null, payout: 0 }];
-        p.side = null; p.net = null; p.ins = 0; p.insAnswered = false;
-        p.last = { ...p.bets };
-        order.push(p);
-      }
-    });
+    const order = this.boxes.filter((b) => b && b.bets.main >= CFG.minBet);
+    for (const b of order) {
+      b.hands = [{ cards: [], bet: b.bets.main, doubled: false, split: false, done: false, result: null, payout: 0 }];
+      b.side = null; b.net = null; b.ins = 0; b.insAnswered = false;
+      b.last = { ...b.bets };
+      const p = this.owner(b); if (p) p.lastBet = { ...b.bets };
+    }
     this.push();
     await sleep(500);
-    for (let round = 0; round < 2; round++) {
-      for (const p of order) { p.hands[0].cards.push(this.draw()); this.fx('card'); this.push(); await sleep(CFG.dealDelayMs); }
+    for (let r = 0; r < 2; r++) {
+      for (const b of order) { b.hands[0].cards.push(this.draw()); this.fx('card'); this.push(); await sleep(CFG.dealDelayMs); }
       this.dealer.push(this.draw()); this.fx('card'); this.push(); await sleep(CFG.dealDelayMs);
     }
-    // side bets are settled on the first two cards (+ dealer up card for 21+3)
+    // side bets: first two cards (+ dealer up card for 21+3)
     const up = this.dealer[0];
-    for (const p of order) {
-      const [a, b] = p.hands[0].cards;
+    for (const b of order) {
+      const p = this.owner(b);
+      const [c1, c2] = b.hands[0].cards;
       const side = {};
-      if (p.bets.pp) {
-        const r = perfectPairs(a, b);
-        side.pp = r ? { ...r, win: p.bets.pp * r.mult } : { name: null, win: 0 };
-        if (r) { this.addBal(p, p.bets.pp * (r.mult + 1)); this.fx('side', { seat: p.seat, name: p.name, kind: r.name, win: p.bets.pp * r.mult }); }
+      if (b.bets.pp) {
+        const r = perfectPairs(c1, c2);
+        side.pp = r ? { ...r, win: b.bets.pp * r.mult } : { name: null, win: 0 };
+        if (r && p) { this.addBal(p, b.bets.pp * (r.mult + 1)); this.fx('side', { seat: b.i, name: p.name, kind: r.name, win: b.bets.pp * r.mult }); }
       }
-      if (p.bets.t3) {
-        const r = twentyOnePlus3(a, b, up);
-        side.t3 = r ? { ...r, win: p.bets.t3 * r.mult } : { name: null, win: 0 };
-        if (r) { this.addBal(p, p.bets.t3 * (r.mult + 1)); this.fx('side', { seat: p.seat, name: p.name, kind: r.name, win: p.bets.t3 * r.mult }); }
+      if (b.bets.t3) {
+        const r = twentyOnePlus3(c1, c2, up);
+        side.t3 = r ? { ...r, win: b.bets.t3 * r.mult } : { name: null, win: 0 };
+        if (r && p) { this.addBal(p, b.bets.t3 * (r.mult + 1)); this.fx('side', { seat: b.i, name: p.name, kind: r.name, win: b.bets.t3 * r.mult }); }
       }
-      p.side = side;
-      for (const h of p.hands) if (handTotal(h.cards).t === 21) h.done = true;
+      b.side = side;
+      for (const h of b.hands) if (handTotal(h.cards).t === 21) h.done = true;
     }
     this.push();
     await sleep(700);
-    // dealer shows an Ace: offer insurance (pays 2:1) before the peek
+    // dealer shows an Ace: insurance (pays 2:1) before the peek
     if (up.r === 'A') {
       this.phase = 'insurance';
       this.busy = false;
@@ -329,20 +320,16 @@ class Table {
       this.phase = 'dealing';
       this.busy = true;
       const dbj = handTotal(this.dealer).t === 21;
-      for (const p of order) {
-        if (!p.ins) continue;
-        if (dbj) { this.addBal(p, p.ins * 3); this.fx('side', { seat: p.seat, name: p.name, kind: 'Insurance', win: p.ins * 2 }); }
+      for (const b of order) {
+        const p = this.owner(b);
+        if (b.ins && dbj && p) { this.addBal(p, b.ins * 3); this.fx('side', { seat: b.i, name: p.name, kind: 'Insurance', win: b.ins * 2 }); }
       }
       this.fx(dbj ? 'peekbj' : 'peekno');
       this.push();
       await sleep(900);
     }
-    // dealer peeks with an Ace or ten showing
     if ((up.r === 'A' || cardVal(up) === 10) && handTotal(this.dealer).t === 21) {
-      this.hole = false;
-      this.fx('flip');
-      this.fx('dealerbj');
-      this.push();
+      this.hole = false; this.fx('flip'); this.fx('dealerbj'); this.push();
       await sleep(1200);
       this.busy = false;
       return this.settle(true);
@@ -353,34 +340,38 @@ class Table {
   }
 
   insure(p, yes) {
-    if (this.phase !== 'insurance' || !p.hands.length || p.insAnswered) return;
-    p.insAnswered = true;
+    if (this.phase !== 'insurance') return;
+    const mine = this.myBoxes(p).filter((b) => b.hands.length && !b.insAnswered);
+    if (!mine.length) return;
     if (yes) {
-      const cost = p.hands[0].bet / 2;
-      if (this.bal(p) < cost) { p.insAnswered = false; return 'Not enough balance for insurance'; }
-      this.addBal(p, -cost); p.ins = cost;
-      this.fx('chip', { seat: p.seat });
+      const cost = mine.reduce((a, b) => a + b.hands[0].bet / 2, 0);
+      if (this.bal(p) < cost) return 'Not enough balance for insurance';
+      this.addBal(p, -cost);
+      for (const b of mine) b.ins = b.hands[0].bet / 2;
+      this.fx('chip', { seat: mine[0].i });
     }
-    const left = this.participants().filter(({ p: x }) => x.connected && !x.insAnswered);
+    for (const b of mine) b.insAnswered = true;
     this.push();
-    if (!left.length && this.insDone) this.insDone();
+    const waiting = this.active().some((b) => !b.insAnswered && this.owner(b)?.connected);
+    if (!waiting && this.insDone) this.insDone();
   }
 
   current() {
     if (!this.turn) return null;
-    const p = this.players.get(this.seats[this.turn.seat]);
-    return p ? { p, h: p.hands[this.turn.hand] } : null;
+    const b = this.boxes[this.turn.seat];
+    return b ? { b, p: this.owner(b), h: b.hands[this.turn.hand] } : null;
   }
 
   nextTurn() {
     for (let s = 0; s < CFG.seats; s++) {
-      const p = this.seats[s] && this.players.get(this.seats[s]);
-      if (!p || !p.hands.length) continue;
-      const hi = p.hands.findIndex((h) => !h.done);
+      const b = this.boxes[s];
+      if (!b || !b.hands.length) continue;
+      const hi = b.hands.findIndex((h) => !h.done);
       if (hi === -1) continue;
+      const p = this.owner(b);
       this.turn = { seat: s, hand: hi };
-      this.fx('turn', { seat: s, name: p.name });
-      this.setTimer(p.connected ? CFG.turnSeconds : 1, () => this.action(p, 'stand', true));
+      this.fx('turn', { seat: s, name: p?.name, key: p?.key });
+      this.setTimer(p && p.connected ? CFG.turnSeconds : 1, () => this.action(p, 'stand', true));
       this.push();
       return;
     }
@@ -390,42 +381,42 @@ class Table {
   }
 
   canDouble(p, h) { return h.cards.length === 2 && !(h.split && h.cards[0].r === 'A') && this.bal(p) >= h.bet; }
-  canSplit(p, h) { return h.cards.length === 2 && cardVal(h.cards[0]) === cardVal(h.cards[1]) && p.hands.length < 4 && this.bal(p) >= h.bet; }
+  canSplit(p, b, h) { return h.cards.length === 2 && cardVal(h.cards[0]) === cardVal(h.cards[1]) && b.hands.length < 4 && this.bal(p) >= h.bet; }
 
   async action(p, a, auto = false) {
     if (this.phase !== 'playing' || this.busy) return;
     const cur = this.current();
     if (!cur || cur.p !== p) return auto ? undefined : 'Not your turn';
-    const h = cur.h;
+    const { b, h } = cur;
     if (a === 'hit') {
       h.cards.push(this.draw()); this.fx('card');
       const t = handTotal(h.cards).t;
-      if (t > 21) { h.done = true; h.result = 'bust'; this.fx('bust', { seat: p.seat }); }
+      if (t > 21) { h.done = true; h.result = 'bust'; this.fx('bust', { seat: b.i }); }
       else if (t === 21) h.done = true;
       if (h.done) { this.busy = true; this.clearTimer(); this.push(); await sleep(650); this.busy = false; return this.nextTurn(); }
       this.setTimer(CFG.turnSeconds, () => this.action(p, 'stand', true));
       return this.push();
     }
-    if (a === 'stand') { h.done = true; this.fx('stand', { seat: p.seat }); return this.nextTurn(); }
+    if (a === 'stand') { h.done = true; this.fx('stand', { seat: b.i }); return this.nextTurn(); }
     if (a === 'double') {
-      if (!this.canDouble(p, h)) return 'Can\'t double here';
+      if (!this.canDouble(p, h)) return "Can't double here";
       this.addBal(p, -h.bet); h.bet *= 2; h.doubled = true;
-      this.fx('chip', { seat: p.seat });
+      this.fx('chip', { seat: b.i });
       h.cards.push(this.draw()); this.fx('card');
       h.done = true;
-      if (handTotal(h.cards).t > 21) { h.result = 'bust'; this.fx('bust', { seat: p.seat }); }
+      if (handTotal(h.cards).t > 21) { h.result = 'bust'; this.fx('bust', { seat: b.i }); }
       this.busy = true; this.clearTimer(); this.push(); await sleep(800); this.busy = false;
       return this.nextTurn();
     }
     if (a === 'split') {
-      if (!this.canSplit(p, h)) return 'Can\'t split here';
+      if (!this.canSplit(p, b, h)) return "Can't split here";
       this.busy = true; this.clearTimer();
       this.addBal(p, -h.bet);
-      this.fx('chip', { seat: p.seat });
+      this.fx('chip', { seat: b.i });
       const aces = h.cards[0].r === 'A';
       const nh = { cards: [h.cards.pop()], bet: h.bet, doubled: false, split: true, done: false, result: null, payout: 0 };
       h.split = true;
-      p.hands.splice(this.turn.hand + 1, 0, nh);
+      b.hands.splice(this.turn.hand + 1, 0, nh);
       this.push(); await sleep(450);
       h.cards.push(this.draw()); this.fx('card'); this.push(); await sleep(CFG.dealDelayMs);
       nh.cards.push(this.draw()); this.fx('card'); this.push(); await sleep(CFG.dealDelayMs);
@@ -442,11 +433,9 @@ class Table {
     this.fx('flip');
     this.push();
     await sleep(900);
-    const needDraw = this.participants().some(({ p }) => p.hands.some((h) => handTotal(h.cards).t <= 21 && !this.isNatural(p, h)));
+    const needDraw = this.active().some((b) => b.hands.some((h) => handTotal(h.cards).t <= 21 && !this.isNatural(b, h)));
     if (needDraw) {
-      while (handTotal(this.dealer).t < 17) { // dealer stands on all 17s
-        this.dealer.push(this.draw()); this.fx('card'); this.push(); await sleep(950);
-      }
+      while (handTotal(this.dealer).t < 17) { this.dealer.push(this.draw()); this.fx('card'); this.push(); await sleep(950); }
     }
     const dt = handTotal(this.dealer).t;
     this.fx(dt > 21 ? 'dealerbust' : 'dealertotal', { total: dt });
@@ -459,14 +448,16 @@ class Table {
     this.turn = null;
     this.clearTimer();
     const dt = handTotal(this.dealer).t;
-    for (const { p } of this.participants()) {
-      let staked = p.last.pp + p.last.t3 + (p.ins || 0), back = 0;
-      if (p.ins && dealerBJ) back += p.ins * 3;
-      if (p.side?.pp?.win) back += p.side.pp.win + p.last.pp;
-      if (p.side?.t3?.win) back += p.side.t3.win + p.last.t3;
-      for (const h of p.hands) {
+    const perPlayer = new Map();
+    for (const b of this.active()) {
+      const p = this.owner(b);
+      let staked = b.last.pp + b.last.t3 + (b.ins || 0), back = 0;
+      if (b.ins && dealerBJ) back += b.ins * 3;
+      if (b.side?.pp?.win) back += b.side.pp.win + b.last.pp;
+      if (b.side?.t3?.win) back += b.side.t3.win + b.last.t3;
+      for (const h of b.hands) {
         staked += h.bet;
-        const pt = handTotal(h.cards).t, nat = this.isNatural(p, h);
+        const pt = handTotal(h.cards).t, nat = this.isNatural(b, h);
         let pay = 0, res;
         if (pt > 21) res = 'bust';
         else if (dealerBJ && nat) { pay = h.bet; res = 'push'; }
@@ -476,12 +467,14 @@ class Table {
         else if (pt === dt) { pay = h.bet; res = 'push'; }
         else res = 'lose';
         h.result = res; h.payout = pay; h.done = true;
-        if (pay) this.addBal(p, pay);
+        if (pay && p) this.addBal(p, pay);
         back += pay;
       }
-      p.net = back - staked;
-      this.fx('result', { seat: p.seat, name: p.name, net: p.net });
+      b.net = back - staked;
+      this.fx('result', { seat: b.i, net: b.net });
+      if (p) perPlayer.set(p, (perPlayer.get(p) || 0) + b.net);
     }
+    for (const [p, net] of perPlayer) this.fx('pnet', { key: p.key, name: p.name, net });
     this.push();
     this.setTimer(CFG.payoutPauseMs / 1000, () => this.reset());
   }
@@ -490,13 +483,13 @@ class Table {
     this.clearTimer();
     this.busy = false;
     this.dealer = []; this.hole = true; this.turn = null;
-    for (const [k, p] of this.players) {
-      p.hands = []; p.side = null; p.ins = 0; p.insAnswered = false; p.bets = { main: 0, pp: 0, t3: 0 }; p.stack = []; p.ready = false;
-      if (!p.connected) {
-        if (p.seat !== null) this.seats[p.seat] = null;
-        this.players.delete(k);
-      }
-    }
+    this.boxes.forEach((b, i) => {
+      if (!b) return;
+      const p = this.owner(b);
+      if (!p || !p.connected) { this.boxes[i] = null; return; }
+      b.hands = []; b.side = null; b.ins = 0; b.insAnswered = false; b.bets = { main: 0, pp: 0, t3: 0 };
+    });
+    for (const [k, p] of this.players) { p.stack = []; if (!p.connected) this.players.delete(k); }
     this.phase = 'betting';
     this.fx('bets');
     this.push();
@@ -508,17 +501,16 @@ class Table {
     const other = activeKeys.get(key);
     if (other && other !== socket.id) return 'That name is already at the table — pick another';
     let p = this.players.get(key);
-    if (p && !p.connected) {
-      p.connected = true; p.sid = socket.id;
-    } else if (!p) {
-      p = { key, name, sid: socket.id, seat: null, bets: { main: 0, pp: 0, t3: 0 }, stack: [], last: null, hands: [], side: null, net: null, ready: false, connected: true };
+    if (p && !p.connected) { p.connected = true; p.sid = socket.id; }
+    else if (!p) {
+      p = { key, name, sid: socket.id, stack: [], lastBet: null, connected: true };
       this.players.set(key, p);
     }
     account(key, name);
     activeKeys.set(key, socket.id);
     socket.join(this.room);
     socket.data.p = p; socket.data.t = this;
-    socket.emit('welcome', { key, name, cfg: { chips: CFG.chips, minBet: CFG.minBet, maxBet: CFG.maxBet, maxSide: CFG.maxSide, seats: CFG.seats, start: CFG.startBalance } });
+    socket.emit('welcome', { key, name, cfg: { chips: CFG.chips, minBet: CFG.minBet, maxBet: CFG.maxBet, maxSide: CFG.maxSide, seats: CFG.seats, start: CFG.startBalance, maxSeats: CFG.maxSeatsPerPlayer } });
     this.fx('join', { name });
     this.push();
   }
@@ -527,16 +519,27 @@ class Table {
     if (!p) return;
     if (activeKeys.get(p.key) === socket.id) activeKeys.delete(p.key);
     p.connected = false;
-    if (!p.hands.length) {
-      this.refund(p);
-      if (p.seat !== null) this.seats[p.seat] = null;
+    if (!this.inRound(p)) {
+      for (const b of this.myBoxes(p)) { this.refundBox(p, b); this.boxes[b.i] = null; }
       this.players.delete(p.key);
-    } else if (this.turn && this.seats[this.turn.seat] === p.key) {
-      this.setTimer(1, () => this.action(p, 'stand', true));
+    } else {
+      const cur = this.current();
+      if (cur && cur.p === p) this.setTimer(1, () => this.action(p, 'stand', true));
+      if (this.phase === 'insurance') {
+        const waiting = this.active().some((b) => !b.insAnswered && this.owner(b)?.connected);
+        if (!waiting && this.insDone) this.insDone();
+      }
     }
     this.fx('leave', { name: p.name });
     this.push();
   }
+}
+
+function leaderboard() {
+  return Object.entries(accounts)
+    .map(([key, a]) => ({ key, name: a.name, bal: a.bal }))
+    .sort((a, b) => b.bal - a.bal)
+    .slice(0, 10);
 }
 
 function getTable(id) {
@@ -562,13 +565,12 @@ io.on('connection', (socket) => {
     try { const r = fn(t, p, arg || {}); if (r && r.then) r.then(reply); else reply(r); } catch (e) { console.error(e); }
   });
   on('sit', (t, p, a) => t.sit(p, a.seat));
-  on('standUp', (t, p) => t.stand(p));
-  on('bet', (t, p, a) => t.bet(p, a.spot, a.amount));
+  on('standUp', (t, p, a) => t.standUp(p, a.seat));
+  on('bet', (t, p, a) => t.bet(p, a.seat, a.spot, a.amount));
   on('undo', (t, p) => t.undo(p));
   on('clear', (t, p) => t.clearBets(p));
-  on('rebet', (t, p) => t.rebet(p, 1));
-  on('double2x', (t, p) => t.rebet(p, 2));
-  on('ready', (t, p) => t.setReady(p));
+  on('rebet', (t, p) => t.rebet(p, false));
+  on('double2x', (t, p) => t.rebet(p, true));
   on('rebuy', (t, p) => t.rebuy(p));
   on('insure', (t, p, a) => t.insure(p, !!a.yes));
   on('act', (t, p, a) => (['hit', 'stand', 'double', 'split'].includes(a.a) ? t.action(p, a.a) : undefined));

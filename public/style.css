@@ -313,7 +313,7 @@ button:disabled{opacity:.35;cursor:default}
 .app.port .wallet{display:none}
 .app.port .ctray{gap:8px;justify-content:center}
 .app.port .rack{gap:6px}
-.app.port .rack button{width:50px;height:50px}
+.app.port .rack button{width:48px;height:48px}
 .app.port .rnd .ic{width:50px;height:50px;font-size:21px}
 .app.port .acts{gap:14px}
 .app.port .acts .rnd .ic{width:68px;height:68px;font-size:30px}
@@ -417,3 +417,66 @@ body{background:#141c55}
 .spot.side .stack{width:30px;height:30px}
 .stack .amt{background:rgba(8,12,40,.8)}
 .app.port .rack button{width:58px;height:58px}.app.port .rack{gap:4px}
+
+/* ---------- multi-seat, chips, leaderboard, bigger phone table ---------- */
+.seat.cur .spot.main{box-shadow:0 0 0 3px #ffe08a,0 0 20px rgba(255,224,138,.7)}
+.seattabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+.seattabs button{min-height:38px;padding:0 12px;border-radius:99px;border:1px solid rgba(238,242,255,.35);font-weight:700;font-size:13px}
+.seattabs button.on{background:#ffe08a;color:#1a1a1a;border-color:#ffe08a}
+.seattabs button.add{border-style:dashed;color:#ffe08a}
+.leaders{position:absolute;right:10px;top:10px;z-index:12;min-width:170px;padding:8px 10px;border-radius:12px;background:rgba(8,12,40,.72);border:1px solid rgba(255,255,255,.15);backdrop-filter:blur(6px);text-align:left;font-size:13px;color:#fff}
+.leaders .lh{font-size:11px;letter-spacing:1px;font-weight:800;color:#ffe08a;display:flex;justify-content:space-between;margin-bottom:4px}
+.leaders .lr{display:flex;align-items:center;gap:7px;padding:2px 0}
+.leaders .lr b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.leaders .lr span{color:#f5c542;font-weight:800}
+.leaders .lr.me b{color:#7fe6ff}
+.leaders i{font-style:normal;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;background:rgba(255,255,255,.14)}
+.leaders i.m1{background:linear-gradient(#ffe08a,#e1a71c);color:#2a1a05}
+.leaders i.m2{background:linear-gradient(#f2f4f8,#a9b1c2);color:#1a1a1a}
+.leaders i.m3{background:linear-gradient(#f0b47e,#b06a2c);color:#2a1205}
+.app.port .leaders{top:8px;right:8px;min-width:150px;font-size:12px;padding:6px 8px}
+/* bigger numbers on the felt */
+.stack{width:54px;height:54px}
+.spot.side .stack{width:34px;height:34px}
+.stack .amt{font-size:14px;padding:1px 7px}
+.app.port .stage .stack{width:62px;height:62px}
+.app.port .stage .spot.side .stack{width:40px;height:40px}
+.app.port .stage .stack .amt{font-size:22px;padding:2px 9px;border-radius:9px}
+.app.port .stage .spot.side .stack .amt{font-size:18px}
+.app.port .stage .plate b{font-size:22px}
+.app.port .stage .plate small{font-size:18px}
+.app.port .stage .bubble{font-size:22px;padding:3px 12px}
+.app.port .stage .spot.main{font-size:24px}
+.app.port .stage .sit-btn{font-size:17px;min-height:42px;padding:0 16px}
+.app.port .stage .res{font-size:17px}
+.app.port .stage .sidewin{font-size:16px}
+.app.port .stage .dealer-bubble{font-size:24px}
+.app.port .shoe{left:770px;top:292px;transform:rotate(-14deg) scale(.85)}
+.app.port .tray{left:330px;top:296px;transform:rotate(14deg) scale(.85)}
+.app.port .stage-live{left:22px}
+.app.port .ctray{flex-wrap:wrap;row-gap:10px}
+.app.port .ctray .rack{order:-1;width:100%;justify-content:center;gap:3px}
+.app.port .rack button{width:48px;height:48px}
+.app.port .myhand.many .mh .bc .card{width:38px;height:54px}
+.app.port .myhand.many{gap:8px}
+.seatpick{margin-top:6px}
+
+.app.port .stage-live{left:84px;top:14px}
+.app.port .stage .plate{margin-top:28px}
+.app.port .stage .spot.side .stack .amt{font-size:15px}
+.app.port .stage .seat:not(.mine) .plate small{display:none}
+.app.port .leaders{min-width:0;width:128px;font-size:11px;padding:5px 7px;top:6px;right:6px}
+.app.port .leaders .lh{font-size:9px;margin-bottom:2px}
+.app.port .leaders .lr{gap:5px;padding:1px 0}
+.app.port .leaders i{width:15px;height:15px;font-size:9px}
+.app.port .leaders.open{width:170px;font-size:12px}
+
+.app.port .shoe{left:875px;top:296px;transform:rotate(-14deg)}
+.app.port .tray{left:225px;top:300px;transform:rotate(14deg)}
+.app.port .stage-live{left:58px}
+.app.port .stage .plate{margin-top:20px}
+.app.port .stage .stack{width:58px;height:58px}
+.app.port .stage .stack .amt{font-size:18px}
+.app.port .stage .spot.side .stack .amt{font-size:13px}
+.app.port .stage .plate b{font-size:19px}
+.app.port .leaders{left:6px;right:auto;top:30px}

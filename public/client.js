@@ -22,10 +22,9 @@
   // two layouts: wide table for desktop / landscape, tall table that fills a phone held upright
   const GEO = {
     land: { W: 1200, H: 700, seats: arc(600, 312, 500, 298, 0.3), shoe: { x: 900, y: 300 }, sw: 170, sh: 240, oy: 148 },
-    port: null,
+    port: { W: 1200, H: 712, seats: arc(600, 306, 505, 306, 0.34), shoe: { x: 900, y: 300 }, sw: 170, sh: 240, oy: 148 },
   };
   let MODE = 'land';
-  GEO.port = GEO.land; // phones held upright show the same table, edge to edge at the top
   const G = () => GEO[MODE];
 
   /* ---------------- join ---------------- */
@@ -84,12 +83,15 @@
     if (!w || !h) return;
     if (MODE === 'port') {
       // like live apps: the whole table across the top, edge to edge, everything else below it
+      // phones held upright: the whole table edge to edge at the top, zoomed in on the seats
       scale = innerWidth / 1110;
-      const want = `0 0 ${Math.round(H * scale)}px`;
-      document.documentElement.style.setProperty('--tableH', Math.round(H * scale) + 'px');
+      const want = `0 0 ${Math.round(GEO.port.H * scale)}px`;
+      document.documentElement.style.setProperty('--tableH', Math.round(GEO.port.H * scale) + 'px');
+      st.style.height = GEO.port.H + 'px';
       if (vp.style.flex !== want) vp.style.flex = want;
     } else {
       if (vp.style.flex) vp.style.flex = '';
+      st.style.height = H + 'px';
       scale = Math.min(w / W, h / H);
     }
     st.style.transform = `translate(-50%, -50%) scale(${scale})`;
@@ -99,8 +101,10 @@
   const ro = new ResizeObserver(fit); ro.observe($('viewport')); ro.observe($('hud'));
 
   /* ---------------- helpers ---------------- */
-  const myIdx = () => (S && me ? S.seats.findIndex((x) => x && x.key === me.key) : -1);
-  const isMe = (seat) => seat === myIdx();
+  let selSeat = -1;
+  const mySeats = () => (S && me ? S.seats.map((x, i) => (x && x.key === me.key ? i : -1)).filter((i) => i >= 0) : []);
+  const myIdx = () => { const m = mySeats(); return m.length ? (m.includes(selSeat) ? selSeat : m[0]) : -1; };
+  const isMe = (seat) => seat != null && !!S && !!me && !!S.seats[seat] && S.seats[seat].key === me.key;
   const myBal = () => { const o = S?.online.find((x) => x.key === me?.key); return o ? o.bal : 0; };
   const cardVal = (c) => (c.r === 'A' ? 1 : ['10', 'J', 'Q', 'K'].includes(c.r) ? 10 : +c.r);
   function fmtTotal(t, done) {
@@ -159,6 +163,7 @@
     $('footBal').textContent = money(myBal());
     $('footTable').textContent = 'Dr Joker · ' + S.id;
     renderMyHand();
+    renderLeaders();
     $('online').textContent = `${S.online.length} online`;
   }
 
@@ -179,7 +184,7 @@
   function seatHTML(i) {
     const geo = G(), g = geo.seats[i], st = S.seats[i], mine = st && st.key === me.key;
     const betting = S.phase === 'betting';
-    const cls = ['seat', st ? '' : 'empty', mine ? 'mine' : '', betting ? 'betting' : '', st && !st.connected ? 'off' : ''].join(' ');
+    const cls = ['seat', st ? '' : 'empty', mine ? 'mine' : '', mine && i === myIdx() && mySeats().length > 1 ? 'cur' : '', betting ? 'betting' : '', st && !st.connected ? 'off' : ''].join(' ');
     const style = `left:${g.x - geo.sw / 2}px;top:${g.y - geo.oy}px;width:${geo.sw}px;height:${geo.sh}px;transform:rotate(${g.rot}deg);transform-origin:${geo.sw / 2}px ${geo.oy}px`;
     let hands = '';
     if (st && st.hands.length) {
@@ -203,8 +208,7 @@
       const turn = S.turn && S.turn.seat === i && S.phase === 'playing';
       plate = `<div class="plate">${turn ? '<span class="ring" data-ring></span>' : ''}<b>${esc(st.name)}${st.ready && betting ? ' ✓' : ''}</b><small>${money(st.bal)}</small></div>`;
     } else {
-      const mineSeat = myIdx();
-      const canMove = mineSeat === -1 || !S.seats[mineSeat].hands.length;
+      const canMove = mySeats().length < (cfg.maxSeats || 4);
       plate = canMove ? `<button class="sit-btn" data-sit="${i}">+ SIT</button>` : `<div class="plate empty-p"><small>SEAT ${i + 1}</small></div>`;
     }
     return `<div class="${cls}" style="${style}"><div class="hands">${side}${hands}</div>${spots}${plate}</div>`;
@@ -276,15 +280,16 @@
   }
 
   /* ---------------- HUD ---------------- */
+  function myNet() {
+    let n = null;
+    for (const i of mySeats()) { const x = S.seats[i]; if (x.net != null) n = (n || 0) + x.net; }
+    return n;
+  }
   function statusText() {
     if (!S) return 'Connecting…';
-    const mi = myIdx(), mine = mi >= 0 ? S.seats[mi] : null;
-    const secs = timerEnd ? Math.ceil(Math.max(0, timerEnd - performance.now()) / 1000) : 0;
+    const seats = mySeats();
     switch (S.phase) {
-      case 'betting':
-        if (!mine) return 'Pick a free box to sit down';
-        if (!timerEnd) return 'Place your bets';
-        return 'Place your bets';
+      case 'betting': return seats.length ? 'Place your bets' : 'Pick a seat to play';
       case 'dealing': return 'Bets closed';
       case 'insurance': return 'Insurance?';
       case 'playing': {
@@ -293,9 +298,11 @@
         return isMe(S.turn.seat) ? 'Make your decision' : `${t.name} is deciding`;
       }
       case 'dealer': return 'Dealer plays';
-      case 'payout':
-        if (mine && mine.net != null) return mine.net > 0 ? `You won ${money(mine.net)}` : mine.net < 0 ? `You lost ${money(-mine.net)}` : 'Push — bets returned';
-        return 'Round over';
+      case 'payout': {
+        const n = myNet();
+        if (n != null) return n > 0 ? `You won ${money(n)}` : n < 0 ? `You lost ${money(-n)}` : 'Push — bets returned';
+        return 'Next game soon';
+      }
     }
     return '';
   }
@@ -336,55 +343,65 @@
   }
 
   function renderHUD() {
-    const mi = myIdx(), mine = mi >= 0 ? S.seats[mi] : null;
+    const seats = mySeats(), mi = myIdx(), mine = mi >= 0 ? S.seats[mi] : null;
     const el = $('controls');
-    const totalBet = mine ? (mine.hands.length ? mine.hands.reduce((a, h) => a + h.bet, 0) + mine.bets.pp + mine.bets.t3 + (mine.ins || 0) : mine.bets.main + mine.bets.pp + mine.bets.t3) : 0;
+    const totalBet = seats.reduce((a, i) => {
+      const x = S.seats[i];
+      return a + (x.hands.length ? x.hands.reduce((s, h) => s + h.bet, 0) + x.bets.pp + x.bets.t3 + (x.ins || 0) : x.bets.main + x.bets.pp + x.bets.t3);
+    }, 0);
     $('myBet').textContent = money(totalBet);
     $('footBet').textContent = money(totalBet);
+    const bal = myBal();
     let html = '';
     const rnd = (attrs, icon, label, cls = '', dis = false) => `<button class="rnd ${cls}" ${attrs} ${dis ? 'disabled' : ''}><span class="ic">${icon}</span><small>${label}</small></button>`;
-    if (!mine) {
-      const free = S.seats.map((x, i) => (x ? null : i)).filter((x) => x !== null);
+    const free = S.seats.map((x, i) => (x ? null : i)).filter((x) => x !== null);
+    const canSit = seats.length < (cfg.maxSeats || 4);
+    if (!seats.length) {
       html = free.length
-        ? `<div class="info-line">Tap <b>SIT HERE</b> on the table, or pick a seat:</div><div class="group">${free.map((i) => `<button class="btn" data-sit="${i}">Seat ${i + 1}</button>`).join('')}</div>`
+        ? `<div class="info-line">Tap <b>+ SIT</b> on the table or pick seats below — you can play up to ${cfg.maxSeats || 4} seats.</div><div class="group seatpick">${free.map((i) => `<button class="btn" data-sit="${i}">Seat ${i + 1}</button>`).join('')}</div>`
         : `<div class="info-line">The table is full — you're watching. Use another table name to open a new one.</div>`;
     } else if (S.phase === 'betting') {
-      const total = mine.bets.main + mine.bets.pp + mine.bets.t3;
-      if (mine.bal < cfg.minBet && !total) {
-        html = `<div class="info-line">You're out of chips.</div><div class="group"><button class="btn gold" data-a="rebuy">Get another ${money(cfg.start)}</button><button class="btn" data-a="standUp">Leave seat</button></div>`;
+      const total = seats.reduce((a, i) => a + S.seats[i].bets.main + S.seats[i].bets.pp + S.seats[i].bets.t3, 0);
+      if (bal < cfg.minBet && !total) {
+        html = `<div class="info-line">You're out of chips.</div><div class="group"><button class="btn gold" data-a="rebuy">Get another ${money(cfg.start)}</button><button class="btn" data-a="standUp">Leave seats</button></div>`;
       } else {
-        const right = total ? rnd('data-a="double2x"', '×2', 'Double', 'gold') : rnd('data-a="rebet"', '↻', 'Rebet', '', !mine.last && false);
+        const right = total ? rnd('data-a="double2x"', '×2', 'Double', 'gold') : rnd('data-a="rebet"', '↻', 'Rebet');
+        const tabs = seats.length > 1 || (canSit && free.length)
+          ? `<div class="seattabs">${seats.map((i) => `<button class="${i === mi ? 'on' : ''}" data-sel="${i}">Seat ${i + 1}</button>`).join('')}${canSit && free.length ? `<button class="add" data-addseat="1">+ Seat</button>` : ''}</div>` : '';
         html = `<div class="ctray">
             ${rnd('data-a="undo"', '↶', 'Undo', '', !total)}
-            <div class="rack">${cfg.chips.map((v) => `<button class="${v === chipSel ? 'sel' : ''}" data-chip="${v}" aria-label="Chip ${v}" ${v > mine.bal ? 'disabled' : ''}>${chipSVG(v)}</button>`).join('')}</div>
+            <div class="rack">${cfg.chips.map((v) => `<button class="${v === chipSel ? 'sel' : ''}" data-chip="${v}" aria-label="Chip ${v}" ${v > bal ? 'disabled' : ''}>${chipSVG(v)}</button>`).join('')}</div>
             ${right}
           </div>
+          ${tabs}
           <div class="mybox">
-            ${[['pp', 'PP', 'side'], ['main', 'BET', 'main'], ['t3', '21+3', 'side']].map(([k, l, c]) => `<button class="mspot ${c}" data-spot="${k}" data-seat="${mi}"><small>${l}</small><b>${mine.bets[k] ? money(mine.bets[k]) : '+'}</b></button>`).join('')}
-            <button class="link" data-a="standUp" ${total ? 'disabled' : ''}>Leave seat</button>
+            ${[['pp', 'PAIRS', 'side'], ['main', 'SEAT ' + (mi + 1), 'main'], ['t3', '21+3', 'side']].map(([k, l, c]) => `<button class="mspot ${c}" data-spot="${k}" data-seat="${mi}"><small>${l}</small><b>${mine.bets[k] ? money(mine.bets[k]) : '+'}</b></button>`).join('')}
+            <button class="link" data-a="standUp" ${mine.bets.main + mine.bets.pp + mine.bets.t3 ? 'disabled' : ''}>Leave seat</button>
           </div>`;
       }
-    } else if (S.phase === 'insurance' && mine.hands.length) {
-      const cost = mine.hands[0].bet / 2;
-      html = mine.insAnswered
-        ? `<div class="info-line">${mine.ins ? 'Insured for <b>' + money(mine.ins) + '</b>' : 'No insurance'} · waiting for other players</div>`
-        : `<div class="info-line">Dealer shows an Ace. Insurance costs <b>${money(cost)}</b> and pays 2:1 if the dealer has blackjack.</div>
-           <div class="group acts">${rnd('data-ins="1"', '✓', 'Insure', 'gold', mine.bal < cost)}${rnd('data-ins="0"', '✕', 'No thanks', 'stand')}</div>`;
+    } else if (S.phase === 'insurance' && seats.some((i) => S.seats[i].hands.length)) {
+      const open = seats.filter((i) => S.seats[i].hands.length && !S.seats[i].insAnswered);
+      const cost = open.reduce((a, i) => a + S.seats[i].hands[0].bet / 2, 0);
+      const insured = seats.reduce((a, i) => a + (S.seats[i].ins || 0), 0);
+      html = !open.length
+        ? `<div class="info-line">${insured ? 'Insured for <b>' + money(insured) + '</b>' : 'No insurance'} · waiting for other players</div>`
+        : `<div class="info-line">Dealer shows an Ace. Insurance costs <b>${money(cost)}</b>${open.length > 1 ? ' for ' + open.length + ' seats' : ''} and pays 2:1 if the dealer has blackjack.</div>
+           <div class="group acts">${rnd('data-ins="1"', '✓', 'Insure', 'gold', bal < cost)}${rnd('data-ins="0"', '✕', 'No thanks', 'stand')}</div>`;
     } else if (S.phase === 'playing' && isMe(S.turn?.seat)) {
-      const h = mine.hands[S.turn.hand];
-      const vs = `<div class="info-line dup">You: ${cardsText(h.cards)} <b>${fmtTotal(h.total)}</b> &nbsp;·&nbsp; Dealer: ${cardsText(S.dealer.cards)}</div>`;
-      const tip = hint ? `<div class="info-line hint">Basic strategy says: <b>${advice(mine, h)}</b></div>` : '';
+      const box = S.seats[S.turn.seat], h = box.hands[S.turn.hand];
+      const vs = `<div class="info-line dup">Seat ${S.turn.seat + 1}: ${cardsText(h.cards)} <b>${fmtTotal(h.total)}</b> &nbsp;·&nbsp; Dealer: ${cardsText(S.dealer.cards)}</div>`;
+      const tip = hint ? `<div class="info-line hint">Basic strategy says: <b>${advice(box, h)}</b></div>` : '';
       html = `${vs}${tip}<div class="group acts">
-        ${rnd('data-act="double"', '×2', 'Double', 'gold', !canDouble(mine, h))}
+        ${rnd('data-act="double"', '×2', 'Double', 'gold', !canDouble(box, h))}
         ${rnd('data-act="hit"', '+', 'Hit', 'hit')}
         ${rnd('data-act="stand"', '−', 'Stand', 'stand')}
-        ${rnd('data-act="split"', '⇆', 'Split', 'spl', !canSplit(mine, h))}</div>`;
+        ${canSplit(box, h) ? rnd('data-act="split"', '⇆', 'Split', 'spl') : ''}</div>`;
     } else {
-      const parts = [];
-      if (mine.hands.length) parts.push('You: ' + mine.hands.map((h) => cardsText(h.cards) + ' <b>' + fmtTotal(h.total, true) + '</b>').join(' · '));
+      const playing = seats.filter((i) => S.seats[i].hands.length);
+      const parts = playing.map((i) => `Seat ${i + 1}: ` + S.seats[i].hands.map((h) => cardsText(h.cards) + ' <b>' + fmtTotal(h.total, true) + '</b>').join(' · '));
       if (S.dealer.total) parts.push('Dealer: ' + cardsText(S.dealer.cards) + ' <b>' + fmtTotal(S.dealer.total, true) + '</b>');
-      if (!mine.hands.length) parts.push('Sitting this round out — bet next round');
-      html = `<div class="info-line${mine.hands.length ? ' dup' : ''}">${parts.join(' &nbsp;·&nbsp; ')}</div>`;
+      if (!playing.length) parts.push('Sitting this round out — bet next round');
+      html = `<div class="info-line${playing.length ? ' dup' : ''}">${parts.join(' &nbsp;·&nbsp; ')}</div>`;
     }
     el.innerHTML = html;
     $('statusText').textContent = statusText();
@@ -400,22 +417,34 @@
     }).join('') + '</div>';
   }
   function renderMyHand() {
-    const mi = myIdx(), mine = mi >= 0 ? S.seats[mi] : null;
-    const el = $('myHand');
+    const seats = mySeats();
     const blocks = [];
     if (S.dealer.cards.length) {
       const t = S.dealer.total;
       blocks.push(`<div class="mh"><span class="bubble ${t && t.t > 21 ? 'bust' : ''}">${fmtTotal(t, S.phase !== 'playing')}</span>${bigCards(S.dealer.cards)}<small>Dealer</small></div>`);
     }
-    if (mine && mine.hands.length) {
-      mine.hands.forEach((h, hi) => {
-        const active = S.phase === 'playing' && isMe(S.turn?.seat) && S.turn.hand === hi;
+    for (const i of seats) {
+      const box = S.seats[i];
+      box.hands.forEach((h, hi) => {
+        const active = S.phase === 'playing' && S.turn?.seat === i && S.turn.hand === hi;
         const k = h.natural ? 'bj' : h.total.t > 21 ? 'bust' : h.total.t === 21 ? 'good' : '';
         const res = h.result ? `<span class="res ${h.result}">${{ win: 'WIN +' + money(h.payout - h.bet), blackjack: 'BLACKJACK +' + money(h.payout - h.bet), push: 'PUSH', lose: 'LOSE', bust: 'BUST' }[h.result]}</span>` : '';
-        blocks.push(`<div class="mh${active ? ' on' : ''}"><span class="bubble ${k}">${h.natural ? 'BJ' : fmtTotal(h.total, !!h.result)}</span>${bigCards(h.cards)}<small>${esc(mine.name)}${mine.hands.length > 1 ? ' · hand ' + (hi + 1) : ''}</small>${res}</div>`);
+        const label = seats.length > 1 || box.hands.length > 1 ? `Seat ${i + 1}${box.hands.length > 1 ? '·' + (hi + 1) : ''}` : esc(box.name);
+        blocks.push(`<div class="mh${active ? ' on' : ''}${blocks.length > 2 ? ' sm' : ''}"><span class="bubble ${k}">${h.natural ? 'BJ' : fmtTotal(h.total, !!h.result)}</span>${bigCards(h.cards)}<small>${label}</small>${res}</div>`);
       });
     }
-    el.innerHTML = blocks.join('');
+    $('myHand').innerHTML = blocks.join('');
+    $('myHand').classList.toggle('many', blocks.length > 3);
+  }
+
+  function renderLeaders() {
+    const el = $('leaders');
+    const list = (S.leaders || []).filter((x) => x.name);
+    if (!list.length) { el.hidden = true; return; }
+    el.hidden = false;
+    const n = el.classList.contains('open') ? 10 : 3;
+    el.innerHTML = `<div class="lh">TOP PLAYERS <span>${el.classList.contains('open') ? '▲' : '▼'}</span></div>` + list.slice(0, n).map((x, i) =>
+      `<div class="lr${x.key === me.key ? ' me' : ''}"><i class="m${i + 1}">${i + 1}</i><b>${esc(x.name)}</b><span>${money(Math.round(x.bal))}</span></div>`).join('');
   }
 
   function renderPlayers() {
@@ -428,17 +457,20 @@
     const b = e.target.closest('button');
     if (!b || b.disabled || !me) return;
     Sound.init();
-    if (b.dataset.sit != null) { send('sit', { seat: +b.dataset.sit }); Sound.play('click'); return; }
+    if (b.dataset.sit != null && !isMe(+b.dataset.sit)) { selSeat = +b.dataset.sit; send('sit', { seat: +b.dataset.sit }); Sound.play('click'); return; }
     if (b.dataset.chip) { chipSel = +b.dataset.chip; Sound.play('chip'); renderHUD(); return; }
     if (b.dataset.target) { target = b.dataset.target; Sound.play('click'); renderHUD(); return; }
+    if (b.dataset.sel != null) { selSeat = +b.dataset.sel; Sound.play('click'); render(); return; }
+    if (b.dataset.addseat) { const f = S.seats.findIndex((x) => !x); if (f >= 0) { send('sit', { seat: f }); selSeat = f; } return; }
     if (b.dataset.spot) {
-      if (isMe(+b.dataset.seat) && S.phase === 'betting') send('bet', { spot: b.dataset.spot, amount: chipSel });
+      const seat = +b.dataset.seat;
+      if (isMe(seat) && S.phase === 'betting') { selSeat = seat; send('bet', { seat, spot: b.dataset.spot, amount: chipSel }); }
       return;
     }
     if (b.dataset.act) { send('act', { a: b.dataset.act }); return; }
     if (b.dataset.ins != null) { send('insure', { yes: b.dataset.ins === '1' }); return; }
     const a = b.dataset.a;
-    if (a === 'place') send('bet', { spot: target, amount: chipSel });
+    if (a === 'standUp') send('standUp', S.phase === 'betting' && mySeats().length > 1 ? { seat: myIdx() } : {});
     else if (a) send(a);
   });
   addEventListener('keydown', (e) => {
@@ -466,9 +498,9 @@
       case 'chip': Sound.play('chip'); break;
       case 'shuffle': Sound.play('shuffle'); banner('SHUFFLING'); Sound.say('Shuffling the shoe.'); break;
       case 'nomore': banner('NO MORE BETS'); Sound.say('No more bets.'); break;
-      case 'bets': if (myIdx() >= 0) { banner('PLACE YOUR BETS'); Sound.say('Place your bets, please.'); } break;
-      case 'turn': if (isMe(e.seat)) { Sound.play('turn'); if (MODE !== 'port') toast('Your turn'); } break;
-      case 'insurance': banner('INSURANCE?'); Sound.say('Insurance?'); if (myIdx() >= 0 && S && S.seats[myIdx()]?.hands.length) Sound.play('turn'); break;
+      case 'bets': if (mySeats().length) { banner('PLACE YOUR BETS'); Sound.say('Place your bets, please.'); } break;
+      case 'turn': if (e.key === me.key) { Sound.play('turn'); if (MODE !== 'port') toast('Your turn'); } break;
+      case 'insurance': banner('INSURANCE?'); Sound.say('Insurance?'); if (mySeats().some((i) => S.seats[i].hands.length)) Sound.play('turn'); break;
       case 'peekno': Sound.say('Dealer does not have blackjack.'); break;
       case 'peekbj': break;
       case 'bust': Sound.play('bust'); break;
@@ -476,8 +508,8 @@
       case 'dealerbj': banner('DEALER BLACKJACK'); Sound.say('Dealer has blackjack.'); break;
       case 'dealerbust': banner('DEALER BUSTS'); Sound.say('Dealer busts.'); Sound.play('chips'); break;
       case 'dealertotal': Sound.say(`Dealer has ${e.total}.`); break;
-      case 'result':
-        if (isMe(e.seat)) {
+      case 'pnet':
+        if (e.key === me.key) {
           if (e.net > 0) { Sound.play('win'); toast(`You win ${money(e.net)}`, 'big'); }
           else if (e.net < 0) Sound.play('lose');
         }
@@ -513,7 +545,7 @@
       lastSec = sec;
       $('statusText').textContent = statusText();
       $('secs').textContent = left > 0 ? sec : '';
-      const mineActive = (S.phase === 'betting' && myIdx() >= 0) || (S.phase === 'playing' && isMe(S.turn?.seat)) || S.phase === 'insurance';
+      const mineActive = (S.phase === 'betting' && mySeats().length > 0) || (S.phase === 'playing' && isMe(S.turn?.seat)) || S.phase === 'insurance';
       if (left > 0 && sec <= 5 && mineActive) Sound.play('tick');
     }
   }
@@ -538,6 +570,7 @@
   $('btnMenu').addEventListener('click', () => ($('info').hidden = false));
   $('btnSound2').addEventListener('click', () => $('btnSound').click());
   $('btnFull2').addEventListener('click', () => $('btnFull').click());
+  $('leaders').addEventListener('click', () => { $('leaders').classList.toggle('open'); if (S) renderLeaders(); });
   $('chatClose').addEventListener('click', () => ($('chat').hidden = true));
 
   /* ---------------- settings ---------------- */
