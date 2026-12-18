@@ -1,4 +1,4 @@
-/* Arza Live Blackjack — client */
+/* Dr Joker Live Blackjack — client */
 (() => {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15,11 +15,18 @@
   try { hint = localStorage.getItem('arza-hint') === '1'; } catch {}
 
   /* seven boxes on an arc — box 1 (first base) is on the dealer's left, the right side of the screen */
-  const SEATS = Array.from({ length: 7 }, (_, i) => {
+  const arc = (cx, cy, rx, ry, rf) => Array.from({ length: 7 }, (_, i) => {
     const th = (20 + (i * 140) / 6) * Math.PI / 180;
-    return { x: 600 + 500 * Math.cos(th), y: 312 + 298 * Math.sin(th), rot: ((th * 180) / Math.PI - 90) * 0.3 };
+    return { x: cx + rx * Math.cos(th), y: cy + ry * Math.sin(th), rot: ((th * 180) / Math.PI - 90) * rf };
   });
-  const SHOE = { x: 900, y: 300 };
+  // two layouts: wide table for desktop / landscape, tall table that fills a phone held upright
+  const GEO = {
+    land: { W: 1200, H: 700, seats: arc(600, 312, 500, 298, 0.3), shoe: { x: 900, y: 300 }, sw: 170, sh: 240, oy: 148 },
+    port: null,
+  };
+  let MODE = 'land';
+  GEO.port = GEO.land; // phones held upright show the same table, edge to edge at the top
+  const G = () => GEO[MODE];
 
   /* ---------------- join ---------------- */
   const params = new URLSearchParams(location.search);
@@ -65,14 +72,27 @@
 
   /* ---------------- layout ---------------- */
   function fit() {
-    const vp = $('viewport');
-    const portrait = innerWidth / innerHeight < 0.8;
-    const want = portrait ? `0 0 ${Math.round((innerWidth * H) / W) + 10}px` : '';
-    if (vp.style.flex !== want) vp.style.flex = want;
+    const vp = $('viewport'), st = $('stage');
+    const mode = innerWidth / innerHeight < 0.9 ? 'port' : 'land';
+    if (mode !== MODE) {
+      MODE = mode;
+      $('app').classList.toggle('port', mode === 'port');
+      seen.clear();
+      if (S && me) render();
+    }
     const w = vp.clientWidth, h = vp.clientHeight;
     if (!w || !h) return;
-    scale = Math.min(w / W, h / H);
-    $('stage').style.transform = `translate(-50%, -50%) scale(${scale})`;
+    if (MODE === 'port') {
+      // like live apps: the whole table across the top, edge to edge, everything else below it
+      scale = innerWidth / 1110;
+      const want = `0 0 ${Math.round(H * scale)}px`;
+      document.documentElement.style.setProperty('--tableH', Math.round(H * scale) + 'px');
+      if (vp.style.flex !== want) vp.style.flex = want;
+    } else {
+      if (vp.style.flex) vp.style.flex = '';
+      scale = Math.min(w / W, h / H);
+    }
+    st.style.transform = `translate(-50%, -50%) scale(${scale})`;
     document.documentElement.style.setProperty('--hudH', $('hud').offsetHeight + 'px');
   }
   addEventListener('resize', fit);
@@ -111,13 +131,16 @@
   function render() {
     if (!S || !me) return;
     renderDealer();
-    $('seats').innerHTML = SEATS.map((_, i) => seatHTML(i)).join('');
+    $('seats').innerHTML = G().seats.map((_, i) => seatHTML(i)).join('');
     $('shoeLeft').textContent = S.shoeLeft;
     animateCards();
     bumpBets();
     renderHUD();
     renderPlayers();
     $('myBal').textContent = money(myBal());
+    $('footBal').textContent = money(myBal());
+    $('footTable').textContent = 'Dr Joker · ' + S.id;
+    renderMyHand();
     $('online').textContent = `${S.online.length} online`;
   }
 
@@ -136,10 +159,10 @@
   }
 
   function seatHTML(i) {
-    const g = SEATS[i], st = S.seats[i], mine = st && st.key === me.key;
+    const geo = G(), g = geo.seats[i], st = S.seats[i], mine = st && st.key === me.key;
     const betting = S.phase === 'betting';
     const cls = ['seat', st ? '' : 'empty', mine ? 'mine' : '', betting ? 'betting' : '', st && !st.connected ? 'off' : ''].join(' ');
-    const style = `left:${g.x - 85}px;top:${g.y - 148}px;transform:rotate(${g.rot}deg);transform-origin:85px 148px`;
+    const style = `left:${g.x - geo.sw / 2}px;top:${g.y - geo.oy}px;width:${geo.sw}px;height:${geo.sh}px;transform:rotate(${g.rot}deg);transform-origin:${geo.sw / 2}px ${geo.oy}px`;
     let hands = '';
     if (st && st.hands.length) {
       const small = st.hands.length > 1;
@@ -200,7 +223,7 @@
         const r = el.getBoundingClientRect();
         const cx = (r.left - sr.left) / scale, cy = (r.top - sr.top) / scale;
         el.animate(
-          [{ transform: `translate(${SHOE.x - cx}px, ${SHOE.y - cy}px) rotate(-28deg) scale(.8)`, opacity: 0.85 }, { transform: 'none', opacity: 1 }],
+          [{ transform: `translate(${G().shoe.x - cx}px, ${G().shoe.y - cy}px) rotate(-28deg) scale(.8)`, opacity: 0.85 }, { transform: 'none', opacity: 1 }],
           { duration: 430, delay, easing: 'cubic-bezier(.2,.75,.25,1)', fill: 'backwards' }
         );
         delay += 60;
@@ -299,6 +322,7 @@
     const el = $('controls');
     const totalBet = mine ? (mine.hands.length ? mine.hands.reduce((a, h) => a + h.bet, 0) + mine.bets.pp + mine.bets.t3 + (mine.ins || 0) : mine.bets.main + mine.bets.pp + mine.bets.t3) : 0;
     $('myBet').textContent = money(totalBet);
+    $('footBet').textContent = money(totalBet);
     let html = '';
     const rnd = (attrs, icon, label, cls = '', dis = false) => `<button class="rnd ${cls}" ${attrs} ${dis ? 'disabled' : ''}><span class="ic">${icon}</span><small>${label}</small></button>`;
     if (!mine) {
@@ -330,7 +354,7 @@
            <div class="group acts">${rnd('data-ins="1"', '✓', 'Insure', 'gold', mine.bal < cost)}${rnd('data-ins="0"', '✕', 'No thanks', 'stand')}</div>`;
     } else if (S.phase === 'playing' && isMe(S.turn?.seat)) {
       const h = mine.hands[S.turn.hand];
-      const vs = `<div class="info-line">You: ${cardsText(h.cards)} <b>${fmtTotal(h.total)}</b> &nbsp;·&nbsp; Dealer: ${cardsText(S.dealer.cards)}</div>`;
+      const vs = `<div class="info-line dup">You: ${cardsText(h.cards)} <b>${fmtTotal(h.total)}</b> &nbsp;·&nbsp; Dealer: ${cardsText(S.dealer.cards)}</div>`;
       const tip = hint ? `<div class="info-line hint">Basic strategy says: <b>${advice(mine, h)}</b></div>` : '';
       html = `${vs}${tip}<div class="group acts">
         ${rnd('data-act="double"', '×2', 'Double', 'gold', !canDouble(mine, h))}
@@ -342,12 +366,38 @@
       if (mine.hands.length) parts.push('You: ' + mine.hands.map((h) => cardsText(h.cards) + ' <b>' + fmtTotal(h.total, true) + '</b>').join(' · '));
       if (S.dealer.total) parts.push('Dealer: ' + cardsText(S.dealer.cards) + ' <b>' + fmtTotal(S.dealer.total, true) + '</b>');
       if (!mine.hands.length) parts.push('Sitting this round out — bet next round');
-      html = `<div class="info-line">${parts.join(' &nbsp;·&nbsp; ')}</div>`;
+      html = `<div class="info-line${mine.hands.length ? ' dup' : ''}">${parts.join(' &nbsp;·&nbsp; ')}</div>`;
     }
     el.innerHTML = html;
     $('statusText').textContent = statusText();
     $('hud').dataset.phase = S.phase;
     requestAnimationFrame(fit);
+  }
+
+  function bigCards(cs) {
+    return '<div class="bc">' + cs.map((c) => {
+      if (!c) return '<div class="card back"></div>';
+      const r = esc(c.r), s = SUIT[c.s] || '', red = c.s === 'H' || c.s === 'D';
+      return `<div class="card${red ? ' red' : ''}"><div class="ix">${r}<i>${s}</i></div><div class="pip">${s}</div></div>`;
+    }).join('') + '</div>';
+  }
+  function renderMyHand() {
+    const mi = myIdx(), mine = mi >= 0 ? S.seats[mi] : null;
+    const el = $('myHand');
+    const blocks = [];
+    if (S.dealer.cards.length) {
+      const t = S.dealer.total;
+      blocks.push(`<div class="mh"><span class="bubble ${t && t.t > 21 ? 'bust' : ''}">${fmtTotal(t, S.phase !== 'playing')}</span>${bigCards(S.dealer.cards)}<small>Dealer</small></div>`);
+    }
+    if (mine && mine.hands.length) {
+      mine.hands.forEach((h, hi) => {
+        const active = S.phase === 'playing' && isMe(S.turn?.seat) && S.turn.hand === hi;
+        const k = h.natural ? 'bj' : h.total.t > 21 ? 'bust' : h.total.t === 21 ? 'good' : '';
+        const res = h.result ? `<span class="res ${h.result}">${{ win: 'WIN +' + money(h.payout - h.bet), blackjack: 'BLACKJACK +' + money(h.payout - h.bet), push: 'PUSH', lose: 'LOSE', bust: 'BUST' }[h.result]}</span>` : '';
+        blocks.push(`<div class="mh${active ? ' on' : ''}"><span class="bubble ${k}">${h.natural ? 'BJ' : fmtTotal(h.total, !!h.result)}</span>${bigCards(h.cards)}<small>${esc(mine.name)}${mine.hands.length > 1 ? ' · hand ' + (hi + 1) : ''}</small>${res}</div>`);
+      });
+    }
+    el.innerHTML = blocks.join('');
   }
 
   function renderPlayers() {
@@ -399,7 +449,7 @@
       case 'shuffle': Sound.play('shuffle'); banner('SHUFFLING'); Sound.say('Shuffling the shoe.'); break;
       case 'nomore': banner('NO MORE BETS'); Sound.say('No more bets.'); break;
       case 'bets': if (myIdx() >= 0) { banner('PLACE YOUR BETS'); Sound.say('Place your bets, please.'); } break;
-      case 'turn': if (isMe(e.seat)) { Sound.play('turn'); toast('Your turn'); } break;
+      case 'turn': if (isMe(e.seat)) { Sound.play('turn'); if (MODE !== 'port') toast('Your turn'); } break;
       case 'insurance': banner('INSURANCE?'); Sound.say('Insurance?'); if (myIdx() >= 0 && S && S.seats[myIdx()]?.hands.length) Sound.play('turn'); break;
       case 'peekno': Sound.say('Dealer does not have blackjack.'); break;
       case 'peekbj': break;
@@ -432,6 +482,7 @@
   /* ---------------- timer loop ---------------- */
   function loop() {
     requestAnimationFrame(loop);
+  setInterval(() => { const d = new Date(); $('footTime').textContent = '# ' + d.toLocaleTimeString('en-GB'); }, 1000);
     if (!S) return;
     const left = timerEnd ? Math.max(0, timerEnd - performance.now()) : 0;
     const p = timerTotal ? left / timerTotal : 0;
@@ -452,6 +503,8 @@
 
   /* ---------------- chat ---------------- */
   function addMsg(m) {
+    const lc = $('lastChat'); lc.textContent = ''; const nb = document.createElement('b'); nb.textContent = m.name + ': '; lc.append(nb, document.createTextNode(m.text));
+    if ($('chat').hidden) $('chatDot2').hidden = false;
     const p = document.createElement('p');
     const b = document.createElement('b'); b.textContent = m.name + ': ';
     p.append(b, document.createTextNode(m.text));
@@ -463,6 +516,10 @@
   function pushMsg(p) { const box = $('msgs'); box.appendChild(p); while (box.children.length > 150) box.firstChild.remove(); box.scrollTop = box.scrollHeight; }
   $('chatForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('chatIn').value.trim(); if (v) send('chat', { text: v }); $('chatIn').value = ''; });
   $('btnChat').addEventListener('click', () => { $('chat').hidden = !$('chat').hidden; $('chatDot').hidden = true; if (!$('chat').hidden) $('chatIn').focus(); });
+  $('btnChat2').addEventListener('click', () => { $('btnChat').click(); $('chatDot2').hidden = true; });
+  $('btnMenu').addEventListener('click', () => ($('info').hidden = false));
+  $('btnSound2').addEventListener('click', () => $('btnSound').click());
+  $('btnFull2').addEventListener('click', () => $('btnFull').click());
   $('chatClose').addEventListener('click', () => ($('chat').hidden = true));
 
   /* ---------------- settings ---------------- */
@@ -473,7 +530,16 @@
   bindOpt('optSfx', 'sfx'); bindOpt('optVoice', 'voice'); bindOpt('optAmb', 'amb');
   $('optHint').checked = hint;
   $('optHint').addEventListener('change', (e) => { hint = e.target.checked; try { localStorage.setItem('arza-hint', hint ? '1' : '0'); } catch {} if (S) renderHUD(); });
-  const syncMute = () => { $('waves').style.opacity = Sound.opts.muted ? 0.15 : 1; };
+  const fsOK = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  if (!fsOK || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) { $('btnFull').hidden = true; $('btnFull2').hidden = true; }
+  $('btnFull').addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else await (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen).call(document.documentElement, { navigationUI: 'hide' });
+    } catch {}
+    setTimeout(fit, 300);
+  });
+  const syncMute = () => document.querySelectorAll('.waves').forEach((w) => (w.style.opacity = Sound.opts.muted ? 0.15 : 1));
   $('btnSound').addEventListener('click', () => { Sound.init(); Sound.set('muted', !Sound.opts.muted); syncMute(); });
   syncMute();
 })();

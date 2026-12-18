@@ -1,6 +1,6 @@
-# Arza Live Blackjack
+# Dr Joker Live Blackjack
 
-Multiplayer live-style blackjack for you and your friends, using **play money only**.
+**Dr Joker** — multiplayer live-style blackjack for you and your friends, using **play money only**.
 
 - Red-felt studio table with 7 boxes, an animated dealer, a shoe and a discard tray
 - Everyone who opens the link types a name, gets **$1,000**, takes a box, and sees every other player's bets, cards and results live
@@ -29,9 +29,9 @@ npm start
 ```bash
 git init
 git add .
-git commit -m "Arza Live Blackjack"
+git commit -m "Dr Joker Live Blackjack"
 git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/arza-live-blackjack.git
+git remote add origin https://github.com/YOUR-USERNAME/dr-joker-live-blackjack.git
 git push -u origin main
 ```
 

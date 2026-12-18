@@ -1,5 +1,5 @@
 {
-  "name": "arza-live-blackjack",
+  "name": "dr-joker-live-blackjack",
   "version": "1.0.0",
   "description": "Multiplayer live-style blackjack with play money: 7 boxes, Perfect Pairs, 21+3, sounds and chat.",
   "main": "server.js",

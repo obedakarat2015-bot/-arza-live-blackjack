@@ -1,4 +1,4 @@
-/* Arza Live — all sounds are synthesised with Web Audio, so there are no audio files to host. */
+/* Dr Joker — all sounds are synthesised with Web Audio, so there are no audio files to host. */
 (function () {
   let ctx = null, master = null, sfxBus = null, ambBus = null, ambNode = null;
   const opts = { sfx: true, voice: true, amb: true, muted: false };

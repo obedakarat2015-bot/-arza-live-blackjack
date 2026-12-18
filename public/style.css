@@ -80,7 +80,7 @@ button:disabled{opacity:.35;cursor:default}
 .dealer-tag b{color:var(--gold2)}
 
 /* ---------- felt ---------- */
-.felt{position:absolute;inset:0;width:1200px;height:700px}
+.felt{position:absolute;left:0;top:0;width:1200px;height:700px}
 .felt text{font-family:Cinzel,serif;fill:var(--gold2)}
 .felt-big{font-size:30px;font-weight:700;letter-spacing:3px}
 .felt-mid{font-size:17px;fill:#f4e7d0!important;letter-spacing:1.5px}
@@ -223,12 +223,6 @@ button:disabled{opacity:.35;cursor:default}
 .sets input{width:18px;height:18px;accent-color:var(--gold)}
 .close{position:absolute;right:14px;top:14px}
 
-.rotate{display:none}
-@media (orientation:portrait) and (max-width:700px){
-  .rotate{display:block;pointer-events:none;position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);font-size:12px;color:var(--mute);background:rgba(0,0,0,.55);padding:4px 12px;border-radius:99px;z-index:7;white-space:nowrap}
-  .brand b,#online{display:none}
-  .hud{flex:1}
-}
 @media (max-height:520px) and (orientation:landscape){
   .app{display:grid;grid-template-columns:minmax(0,1fr) 270px;grid-template-rows:auto minmax(0,1fr)}
   .top{grid-column:1/-1;padding:4px 10px;padding-top:max(4px,env(safe-area-inset-top))}
@@ -288,3 +282,56 @@ button:disabled{opacity:.35;cursor:default}
   .acts .rnd .ic{width:52px;height:52px;font-size:22px}
   .mybox{flex-wrap:wrap}
 }
+
+
+/* ---------- phone held upright: table edge to edge on top, big controls below ---------- */
+.myhand,.foot,.stage-live{display:none}
+.stage-live{position:absolute;left:62px;top:18px;z-index:9;align-items:center;gap:10px;font:700 26px Cinzel,serif;color:var(--gold2)}
+.stage-live .live-pill{font-size:20px;padding:5px 14px}
+.app.port .top{display:none}
+.app.port .stage{border-radius:0}
+.app.port .stage-live{display:flex}
+.app.port .viewport{overflow:hidden}
+.app.port .hud{flex:1;display:flex;flex-direction:column;border-top:0;padding:10px 12px 0;
+  background:radial-gradient(120% 60% at 50% 0%,#7d121b 0%,#4a0a10 45%,#1c0507 100%)}
+.app.port .myhand{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;min-height:118px;padding-top:6px}
+.mh{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 8px;border-radius:12px}
+.mh.on{box-shadow:0 0 0 2px var(--gold2),0 0 18px rgba(243,213,143,.45)}
+.mh .bubble{position:static;font-size:15px}
+.mh small{font-size:14px;font-weight:700;color:#fff}
+.mh .res{position:static;transform:none;margin-top:2px}
+.bc{display:flex;padding-left:26px}
+.bc .card{position:relative;width:46px;height:65px;margin-left:-26px;border-radius:6px}
+.bc .card .ix{font-size:16px;left:4px;top:2px}.bc .card .ix i{font-size:13px}
+.bc .card .pip{font-size:24px;padding-top:14px}
+.bc .card.back{border-width:3px}
+.app.port .status{flex-direction:column;justify-content:center;gap:8px;background:none!important;text-align:center;font:500 26px Inter;letter-spacing:.5px;margin:6px 0 10px;padding:0}
+.app.port .status span{white-space:normal}
+.app.port .secs{min-width:52px;height:52px;font-size:22px;order:-1}
+.app.port .tbar{width:70%;flex:none;height:4px}
+.app.port .bar{flex-direction:column;align-items:stretch;gap:8px}
+.app.port .wallet{display:none}
+.app.port .ctray{gap:8px;justify-content:center}
+.app.port .rack{gap:6px}
+.app.port .rack button{width:50px;height:50px}
+.app.port .rnd .ic{width:50px;height:50px;font-size:21px}
+.app.port .acts{gap:14px}
+.app.port .acts .rnd .ic{width:68px;height:68px;font-size:30px}
+.app.port .mybox{margin-top:6px}
+.app.port .mspot{min-height:50px}
+.app.port .info-line{font-size:14px}
+.app.port .foot{display:block;margin-top:auto;padding:10px 0 max(10px,env(safe-area-inset-bottom))}
+.foot-btns{display:flex;gap:10px;margin-bottom:8px}
+.foot-btns .sp{flex:1}
+.icon.big{width:52px;height:52px;background:rgba(20,8,6,.75);border:1px solid rgba(255,255,255,.12)}
+.icon.big svg{width:24px;height:24px}
+.icon.big .dot{top:9px;right:10px}
+.lastchat{margin:0 0 4px;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:20px}
+.lastchat b{color:#7ee081}
+.foot-info{display:flex;justify-content:space-between;gap:10px;font-size:15px;line-height:1.35}
+.foot-info>div{display:flex;flex-direction:column}
+.foot-info .r{text-align:right;align-items:flex-end}
+.foot-info b{color:#f5c542}
+.app.port .info-line.dup{display:none}
+.app.port .toasts{top:auto;bottom:calc(140px + env(safe-area-inset-bottom))}
+.app.port .toast{font-size:14px;padding:7px 12px}.app.port .toast.big{font-size:15px}

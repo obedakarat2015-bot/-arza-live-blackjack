@@ -3,12 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Arza Live · Blackjack</title>
+<title>Dr Joker · Live Blackjack</title>
 <meta name="description" content="Multiplayer live-style blackjack with play money. Sit with friends at a 7-box table.">
 <meta name="theme-color" content="#120806">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dr Joker">
 </head>
 <body>
 
@@ -16,8 +23,8 @@
 <section id="join" class="join">
   <div class="join-card">
     <div class="live-pill"><i></i>LIVE</div>
-    <h1>Arza Live</h1>
-    <p class="tag">Blackjack · 7 boxes · Perfect Pairs · 21+3</p>
+    <h1>Dr Joker</h1>
+    <p class="tag">Live Blackjack · 7 seats · Perfect Pairs · 21+3</p>
     <form id="joinForm" autocomplete="off">
       <label for="name">Your name</label>
       <input id="name" maxlength="16" placeholder="e.g. Karim" required>
@@ -33,17 +40,19 @@
 <!-- ============ GAME ============ -->
 <div id="app" class="app" hidden>
   <header class="top">
-    <div class="brand"><div class="live-pill"><i></i>LIVE</div><b>Arza Live Blackjack</b><span id="tableName" class="muted"></span></div>
+    <div class="brand"><div class="live-pill"><i></i>LIVE</div><b>Dr Joker</b><span id="tableName" class="muted"></span></div>
     <div class="top-r">
       <span class="muted" id="online"></span>
       <button class="icon" id="btnChat" aria-label="Chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg><span id="chatDot" class="dot" hidden></span></button>
       <button class="icon" id="btnInfo" aria-label="Rules and payouts"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
-      <button class="icon" id="btnSound" aria-label="Sound on or off"><svg viewBox="0 0 24 24"><path d="M4 10h4l5-4v12l-5-4H4z"/><path id="waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
+      <button class="icon" id="btnFull" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button class="icon" id="btnSound" aria-label="Sound on or off"><svg viewBox="0 0 24 24"><path d="M4 10h4l5-4v12l-5-4H4z"/><path id="waves" class="waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
     </div>
   </header>
 
   <div id="viewport" class="viewport">
     <div id="stage" class="stage">
+      <div class="stage-live"><div class="live-pill"><i></i>LIVE</div><b>Dr Joker</b></div>
       <!-- studio backdrop -->
       <div class="studio">
         <div class="wall"></div>
@@ -100,10 +109,10 @@
           </g>
         </g>
       </svg>
-      <div class="dealer-tag">Dealer · <b>Maya</b></div>
+      <div class="dealer-tag">Dr Joker · Dealer <b>Maya</b></div>
 
       <!-- felt -->
-      <svg class="felt" viewBox="0 0 1200 700" aria-hidden="true">
+      <svg class="felt l" viewBox="0 0 1200 700" aria-hidden="true">
         <defs>
           <radialGradient id="feltG" cx="50%" cy="28%" r="80%"><stop offset="0" stop-color="#c62a34"/><stop offset=".55" stop-color="#9c1620"/><stop offset="1" stop-color="#5e0a11"/></radialGradient>
           <linearGradient id="railG" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3b1d10"/><stop offset="1" stop-color="#160904"/></linearGradient>
@@ -139,6 +148,7 @@
 
   <!-- ============ HUD ============ -->
   <div class="hud" id="hud">
+    <div id="myHand" class="myhand"></div>
     <div class="status">
       <span id="statusText">Connecting…</span>
       <b id="secs" class="secs"></b>
@@ -148,10 +158,23 @@
       <div class="wallet"><div><small>BALANCE</small><b id="myBal">$0</b></div><div><small>TOTAL BET</small><b id="myBet">$0</b></div></div>
       <div id="controls" class="controls"></div>
     </div>
+    <div class="foot">
+      <div class="foot-btns">
+        <button class="icon big" id="btnChat2" aria-label="Chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg><span id="chatDot2" class="dot" hidden></span></button>
+        <button class="icon big" id="btnSound2" aria-label="Sound on or off"><svg viewBox="0 0 24 24"><path d="M4 10h4l5-4v12l-5-4H4z"/><path class="waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
+        <span class="sp"></span>
+        <button class="icon big" id="btnFull2" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        <button class="icon big" id="btnMenu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+      </div>
+      <p id="lastChat" class="lastchat"></p>
+      <div class="foot-info">
+        <div><span>Total Bet <b id="footBet">$0</b></span><span>Balance <b id="footBal">$0</b></span></div>
+        <div class="r"><span id="footTime" class="muted"></span><span><span id="footTable">Dr Joker</span> <b>$5–5,000</b></span></div>
+      </div>
+    </div>
   </div>
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
-  <div id="rotate" class="rotate">Turn your phone sideways for the full table</div>
 
   <!-- chat -->
   <aside id="chat" class="chat" hidden>

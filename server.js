@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Arza Live Blackjack — multiplayer server (play money only)
+ * Dr Joker Live Blackjack — multiplayer server (play money only)
  * Express serves the client, Socket.io keeps every player at the same table in sync.
  * The server is the only source of truth: it shuffles, deals, checks every bet and pays.
  */
@@ -583,6 +583,6 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, '0.0.0.0', () => console.log(`Arza Live Blackjack on http://localhost:${PORT}`));
+server.listen(PORT, '0.0.0.0', () => console.log(`Dr Joker Live Blackjack on http://localhost:${PORT}`));
 
 module.exports = { perfectPairs, twentyOnePlus3, handTotal, getTable };
