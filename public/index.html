@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arza Live · Blackjack</title>
+<meta name="description" content="Multiplayer live-style blackjack with play money. Sit with friends at a 7-box table.">
+<meta name="theme-color" content="#120806">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ JOIN SCREEN ============ -->
+<section id="join" class="join">
+  <div class="join-card">
+    <div class="live-pill"><i></i>LIVE</div>
+    <h1>Arza Live</h1>
+    <p class="tag">Blackjack · 7 boxes · Perfect Pairs · 21+3</p>
+    <form id="joinForm" autocomplete="off">
+      <label for="name">Your name</label>
+      <input id="name" maxlength="16" placeholder="e.g. Karim" required>
+      <label for="tableCode">Table</label>
+      <input id="tableCode" maxlength="24" placeholder="main">
+      <button class="btn gold big" type="submit">Take me to the table</button>
+      <p id="joinErr" class="err" role="alert"></p>
+    </form>
+    <p class="fine">Play money only. Everyone starts with $1,000. Share the link with friends and use the same table name to play together.</p>
+  </div>
+</section>
+
+<!-- ============ GAME ============ -->
+<div id="app" class="app" hidden>
+  <header class="top">
+    <div class="brand"><div class="live-pill"><i></i>LIVE</div><b>Arza Live Blackjack</b><span id="tableName" class="muted"></span></div>
+    <div class="top-r">
+      <span class="muted" id="online"></span>
+      <div class="bal"><small>Balance</small><b id="myBal">$0</b></div>
+      <button class="icon" id="btnChat" aria-label="Chat"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg><span id="chatDot" class="dot" hidden></span></button>
+      <button class="icon" id="btnInfo" aria-label="Rules and payouts"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+      <button class="icon" id="btnSound" aria-label="Sound on or off"><svg viewBox="0 0 24 24"><path d="M4 10h4l5-4v12l-5-4H4z"/><path id="waves" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
+    </div>
+  </header>
+
+  <div id="viewport" class="viewport">
+    <div id="stage" class="stage">
+      <!-- studio backdrop -->
+      <div class="studio">
+        <div class="wall"></div>
+        <div class="bokeh"></div>
+        <div class="spot-light"></div>
+      </div>
+
+      <!-- dealer -->
+      <svg class="dealer" id="dealerFig" viewBox="0 0 400 330" aria-hidden="true">
+        <defs>
+          <radialGradient id="skin" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#f3c9a4"/><stop offset="1" stop-color="#cf9772"/></radialGradient>
+          <linearGradient id="vest" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#26262b"/><stop offset="1" stop-color="#0d0d10"/></linearGradient>
+          <linearGradient id="shirt" x1="0" x2="1"><stop offset="0" stop-color="#dfe3ea"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#d4d8df"/></linearGradient>
+          <linearGradient id="hair" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3a2318"/><stop offset="1" stop-color="#1c0f09"/></linearGradient>
+        </defs>
+        <ellipse cx="200" cy="330" rx="190" ry="26" fill="rgba(0,0,0,.35)"/>
+        <g class="breath">
+          <!-- arms / sleeves -->
+          <path d="M92 232 C60 250 46 290 44 330 L120 330 C118 300 124 270 134 250 Z" fill="url(#shirt)"/>
+          <path d="M308 232 C340 250 354 290 356 330 L280 330 C282 300 276 270 266 250 Z" fill="url(#shirt)"/>
+          <!-- torso shirt -->
+          <path d="M100 228 C130 206 166 198 200 198 C234 198 270 206 300 228 C312 262 316 300 318 330 L82 330 C84 300 88 262 100 228 Z" fill="url(#shirt)"/>
+          <!-- vest -->
+          <path d="M104 232 C128 214 160 206 186 204 L200 262 L214 204 C240 206 272 214 296 232 C306 266 310 300 312 330 L88 330 C90 300 94 266 104 232 Z" fill="url(#vest)"/>
+          <path d="M200 262 L186 204 L176 206 L194 300 Z M200 262 L214 204 L224 206 L206 300 Z" fill="#1b1b20"/>
+          <circle cx="200" cy="282" r="3" fill="#b9975a"/><circle cx="200" cy="304" r="3" fill="#b9975a"/>
+          <rect x="236" y="250" width="40" height="11" rx="2" fill="#c9a55a"/>
+          <!-- neck & collar -->
+          <path d="M182 160 L218 160 L220 204 L180 204 Z" fill="#d9a37e"/>
+          <path d="M178 196 L200 214 L222 196 L218 190 L200 204 L182 190 Z" fill="#fff"/>
+          <!-- bow tie -->
+          <path d="M200 208 L176 198 L176 220 Z M200 208 L224 198 L224 220 Z" fill="#0b0b0d"/>
+          <rect x="194" y="203" width="12" height="11" rx="3" fill="#18181c"/>
+          <!-- head -->
+          <g class="head">
+            <ellipse cx="200" cy="112" rx="47" ry="57" fill="url(#skin)"/>
+            <ellipse cx="153" cy="118" rx="8" ry="13" fill="#d59d78"/>
+            <ellipse cx="247" cy="118" rx="8" ry="13" fill="#d59d78"/>
+            <!-- hair -->
+            <circle cx="200" cy="44" r="22" fill="url(#hair)"/>
+            <path d="M151 112 C146 70 168 50 200 50 C232 50 254 70 249 112 C244 92 232 78 214 74 C196 86 172 90 158 96 C154 100 152 106 151 112 Z" fill="url(#hair)"/>
+            <!-- brows -->
+            <path d="M172 98 Q182 92 192 97" stroke="#2a170e" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+            <path d="M208 97 Q218 92 228 98" stroke="#2a170e" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+            <!-- eyes -->
+            <g class="eyes">
+              <ellipse cx="182" cy="112" rx="6.5" ry="4.6" fill="#fff"/><circle cx="182" cy="112.5" r="3.4" fill="#3b2515"/>
+              <ellipse cx="218" cy="112" rx="6.5" ry="4.6" fill="#fff"/><circle cx="218" cy="112.5" r="3.4" fill="#3b2515"/>
+            </g>
+            <path d="M199 118 Q195 132 200 136 Q204 137 206 134" stroke="#b47a56" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+            <path d="M186 148 Q200 156 214 148 Q200 152 186 148 Z" fill="#b5524e" stroke="#9c3f3b" stroke-width="2" stroke-linejoin="round"/>
+            <ellipse cx="172" cy="134" rx="9" ry="5" fill="#e79b86" opacity=".35"/>
+            <ellipse cx="228" cy="134" rx="9" ry="5" fill="#e79b86" opacity=".35"/>
+          </g>
+        </g>
+      </svg>
+      <div class="dealer-tag">Dealer · <b>Maya</b></div>
+
+      <!-- felt -->
+      <svg class="felt" viewBox="0 0 1200 700" aria-hidden="true">
+        <defs>
+          <radialGradient id="feltG" cx="50%" cy="28%" r="80%"><stop offset="0" stop-color="#c62a34"/><stop offset=".55" stop-color="#9c1620"/><stop offset="1" stop-color="#5e0a11"/></radialGradient>
+          <linearGradient id="railG" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3b1d10"/><stop offset="1" stop-color="#160904"/></linearGradient>
+          <linearGradient id="woodG" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#6a3b1d"/><stop offset="1" stop-color="#2b1407"/></linearGradient>
+          <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .09 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
+          <path id="arc1" d="M370 300 A230 145 0 0 0 830 300"/>
+          <path id="arc2" d="M318 300 A282 182 0 0 0 882 300"/>
+          <path id="arc3" d="M276 300 A324 212 0 0 0 924 300"/>
+        </defs>
+        <path d="M-60 284 A660 450 0 0 0 1260 284 Z" fill="url(#railG)"/>
+        <path d="M-60 284 A660 450 0 0 0 1260 284" fill="none" stroke="#5a2c14" stroke-width="4"/>
+        <path d="M-14 292 A614 408 0 0 0 1214 292 Z" fill="url(#feltG)"/>
+        <path d="M-14 292 A614 408 0 0 0 1214 292 Z" fill="#fff" filter="url(#grain)"/>
+        <path d="M-14 292 A614 408 0 0 0 1214 292" fill="none" stroke="#d8b46a" stroke-opacity=".55" stroke-width="2"/>
+        <rect x="-20" y="270" width="1240" height="24" fill="url(#woodG)"/>
+        <rect x="-20" y="292" width="1240" height="3" fill="#d8b46a" opacity=".5"/>
+        <text class="felt-big"><textPath href="#arc1" startOffset="50%" text-anchor="middle">BLACKJACK PAYS 3 TO 2</textPath></text>
+        <text class="felt-mid"><textPath href="#arc2" startOffset="50%" text-anchor="middle">Dealer must stand on 17 and must draw to 16</textPath></text>
+        <text class="felt-small"><textPath href="#arc3" startOffset="50%" text-anchor="middle">PERFECT PAIRS PAYS UP TO 25 TO 1  ·  21+3 PAYS UP TO 100 TO 1</textPath></text>
+      </svg>
+
+      <!-- shoe & discard -->
+      <div class="shoe" id="shoe"><div class="shoe-card"></div><div class="shoe-face"></div><span id="shoeLeft"></span></div>
+      <div class="tray"></div>
+
+      <div id="dcards" class="dcards"></div>
+      <div id="dtotal" class="bubble dealer-bubble" hidden></div>
+
+      <div id="seats"></div>
+      <div id="banner" class="banner" hidden></div>
+    </div>
+  </div>
+
+  <!-- ============ HUD ============ -->
+  <div class="hud" id="hud">
+    <div class="status">
+      <span id="statusText">Connecting…</span>
+      <div class="tbar"><i id="tfill"></i></div>
+    </div>
+    <div id="controls" class="controls"></div>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="rotate" class="rotate">Turn your phone sideways for the full table</div>
+
+  <!-- chat -->
+  <aside id="chat" class="chat" hidden>
+    <div class="chat-h"><b>Table chat</b><button class="icon" id="chatClose" aria-label="Close chat">✕</button></div>
+    <div id="players" class="players"></div>
+    <div id="msgs" class="msgs"></div>
+    <form id="chatForm" class="chat-f"><input id="chatIn" maxlength="200" placeholder="Say something…" autocomplete="off"><button class="btn gold">Send</button></form>
+  </aside>
+
+  <!-- rules -->
+  <div id="info" class="modal" hidden>
+    <div class="modal-card">
+      <button class="icon close" id="infoClose" aria-label="Close">✕</button>
+      <h2>Rules &amp; payouts</h2>
+      <div class="cols">
+        <div>
+          <h3>Blackjack</h3>
+          <ul>
+            <li>8 decks, reshuffled at the cut card</li>
+            <li>Blackjack pays 3:2, insurance not offered</li>
+            <li>Dealer stands on all 17s, peeks with A or 10</li>
+            <li>Double on any first two cards, also after split</li>
+            <li>Split up to 4 hands, split aces get one card</li>
+            <li>Bet $5 – $5,000 · side bets up to $500</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Perfect Pairs</h3>
+          <table><tr><td>Perfect pair</td><td>25:1</td></tr><tr><td>Coloured pair</td><td>12:1</td></tr><tr><td>Mixed pair</td><td>6:1</td></tr></table>
+          <h3>21+3</h3>
+          <table><tr><td>Suited trips</td><td>100:1</td></tr><tr><td>Straight flush</td><td>40:1</td></tr><tr><td>Three of a kind</td><td>30:1</td></tr><tr><td>Straight</td><td>10:1</td></tr><tr><td>Flush</td><td>5:1</td></tr></table>
+        </div>
+      </div>
+      <h3>Settings</h3>
+      <div class="sets">
+        <label><input type="checkbox" id="optSfx" checked> Sound effects</label>
+        <label><input type="checkbox" id="optVoice" checked> Dealer voice</label>
+        <label><input type="checkbox" id="optAmb" checked> Room ambience</label>
+        <label><input type="checkbox" id="optHint"> Basic strategy hint</label>
+      </div>
+      <p class="fine">Play money only, no real-money value. The house edge works the same way it does in a real casino.</p>
+    </div>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="sound.js"></script>
+<script src="client.js"></script>
+</body>
+</html>

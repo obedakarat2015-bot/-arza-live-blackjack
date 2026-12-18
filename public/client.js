@@ -1,0 +1,464 @@
+/* Arza Live Blackjack — client */
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const money = (n) => '$' + Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
+  const W = 1200, H = 700;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let socket = null, me = null, cfg = null, S = null;
+  let timerEnd = 0, timerTotal = 0, scale = 1, chipSel = 25, target = 'main';
+  let hint = false, lastSec = -1;
+  const seen = new Map();
+  const prevBets = {};
+  try { hint = localStorage.getItem('arza-hint') === '1'; } catch {}
+
+  /* seven boxes on an arc — box 1 (first base) is on the dealer's left, the right side of the screen */
+  const SEATS = Array.from({ length: 7 }, (_, i) => {
+    const th = (20 + (i * 140) / 6) * Math.PI / 180;
+    return { x: 600 + 500 * Math.cos(th), y: 312 + 298 * Math.sin(th), rot: ((th * 180) / Math.PI - 90) * 0.3 };
+  });
+  const SHOE = { x: 900, y: 300 };
+
+  /* ---------------- join ---------------- */
+  const params = new URLSearchParams(location.search);
+  $('tableCode').value = params.get('t') || '';
+  try { $('name').value = localStorage.getItem('arza-name') || ''; } catch {}
+  $('joinForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = $('name').value.trim();
+    const table = ($('tableCode').value.trim() || 'main').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || 'main';
+    if (!name) return;
+    $('joinErr').textContent = '';
+    Sound.init();
+    connect(name, table);
+  });
+
+  function connect(name, table) {
+    if (socket) socket.disconnect();
+    socket = io({ transports: ['websocket', 'polling'] });
+    socket.on('connect', () => socket.emit('join', { name, table }));
+    socket.on('welcome', (w) => {
+      me = w; cfg = w.cfg;
+      try { localStorage.setItem('arza-name', name); } catch {}
+      $('join').hidden = true; $('app').hidden = false;
+      $('tableName').textContent = 'Table ' + table;
+      history.replaceState(null, '', '?t=' + encodeURIComponent(table));
+      fit();
+      addSys(`Welcome ${name}. Share this page's link so friends land on the same table.`);
+    });
+    socket.on('err', (m) => {
+      if (!me) { $('joinErr').textContent = m; socket.disconnect(); socket = null; }
+      else toast(m, 'bad');
+    });
+    socket.on('state', (st) => {
+      S = st;
+      timerTotal = st.timerTotal;
+      timerEnd = st.timerLeft ? performance.now() + st.timerLeft : 0;
+      render();
+    });
+    socket.on('fx', onFx);
+    socket.on('chat', (m) => addMsg(m));
+    socket.on('disconnect', () => { if (me) $('statusText').textContent = 'Reconnecting…'; });
+  }
+
+  /* ---------------- layout ---------------- */
+  function fit() {
+    const vp = $('viewport');
+    const portrait = innerWidth / innerHeight < 0.8;
+    const want = portrait ? `0 0 ${Math.round((innerWidth * H) / W) + 10}px` : '';
+    if (vp.style.flex !== want) vp.style.flex = want;
+    const w = vp.clientWidth, h = vp.clientHeight;
+    if (!w || !h) return;
+    scale = Math.min(w / W, h / H);
+    $('stage').style.transform = `translate(-50%, -50%) scale(${scale})`;
+    document.documentElement.style.setProperty('--hudH', $('hud').offsetHeight + 'px');
+  }
+  addEventListener('resize', fit);
+  const ro = new ResizeObserver(fit); ro.observe($('viewport')); ro.observe($('hud'));
+
+  /* ---------------- helpers ---------------- */
+  const myIdx = () => (S && me ? S.seats.findIndex((x) => x && x.key === me.key) : -1);
+  const isMe = (seat) => seat === myIdx();
+  const myBal = () => { const o = S?.online.find((x) => x.key === me?.key); return o ? o.bal : 0; };
+  const cardVal = (c) => (c.r === 'A' ? 1 : ['10', 'J', 'Q', 'K'].includes(c.r) ? 10 : +c.r);
+  function fmtTotal(t, done) {
+    if (!t) return '';
+    return t.soft && t.t < 21 && !done ? `${t.t - 10}/${t.t}` : String(t.t);
+  }
+
+  function cardHTML(c, key, x, y) {
+    const style = `left:${x}px;top:${y}px`;
+    if (!c) return `<div class="card back" data-k="${key}" data-st="down" style="${style}"></div>`;
+    const r = esc(c.r), s = SUIT[c.s] || '', red = c.s === 'H' || c.s === 'D';
+    const face = ['J', 'Q', 'K'].includes(c.r);
+    const mid = face ? `<div class="face">${r}</div>` : `<div class="pip">${c.r === 'A' ? s : s}</div>`;
+    return `<div class="card${red ? ' red' : ''}" data-k="${key}" data-st="up" style="${style}" aria-label="${r}${s}"><div class="ix">${r}<i>${s}</i></div>${mid}<div class="ix b">${r}<i>${s}</i></div></div>`;
+  }
+
+  const DEN = [1000, 500, 100, 25, 5];
+  function stackHTML(amount) {
+    if (!amount) return '';
+    let a = amount; const chips = [];
+    for (const d of DEN) while (a >= d && chips.length < 6) { chips.push(d); a -= d; }
+    if (!chips.length) chips.push(5);
+    chips.reverse();
+    return `<div class="stack">${chips.map((d, i) => `<i class="chip c${d}" style="top:${-i * 4}px"></i>`).join('')}<span class="amt">${money(amount)}</span></div>`;
+  }
+
+  /* ---------------- render ---------------- */
+  function render() {
+    if (!S || !me) return;
+    renderDealer();
+    $('seats').innerHTML = SEATS.map((_, i) => seatHTML(i)).join('');
+    $('shoeLeft').textContent = S.shoeLeft;
+    animateCards();
+    bumpBets();
+    renderHUD();
+    renderPlayers();
+    $('myBal').textContent = money(myBal());
+    $('online').textContent = `${S.online.length} online`;
+  }
+
+  function renderDealer() {
+    const cs = S.dealer.cards;
+    const n = cs.length, gap = 46;
+    const start = -((n - 1) * gap) / 2 - 33;
+    $('dcards').innerHTML = cs.map((c, i) => cardHTML(c, 'd' + i, start + i * gap, 0)).join('');
+    const b = $('dtotal');
+    if (n && S.dealer.total) {
+      const t = S.dealer.total;
+      b.hidden = false;
+      b.textContent = fmtTotal(t, S.phase === 'payout' || S.phase === 'dealer');
+      b.className = 'bubble dealer-bubble' + (t.t > 21 ? ' bust' : '');
+    } else b.hidden = true;
+  }
+
+  function seatHTML(i) {
+    const g = SEATS[i], st = S.seats[i], mine = st && st.key === me.key;
+    const betting = S.phase === 'betting';
+    const cls = ['seat', st ? '' : 'empty', mine ? 'mine' : '', betting ? 'betting' : '', st && !st.connected ? 'off' : ''].join(' ');
+    const style = `left:${g.x - 85}px;top:${g.y - 148}px;transform:rotate(${g.rot}deg);transform-origin:85px 148px`;
+    let hands = '';
+    if (st && st.hands.length) {
+      const small = st.hands.length > 1;
+      hands = st.hands.map((h, hi) => handHTML(i, hi, h, small)).join('');
+    }
+    let side = '';
+    if (st && st.side) {
+      const wins = [st.side.pp, st.side.t3].filter((x) => x && x.name);
+      if (wins.length) side = `<div class="sidewin">${wins.map((w) => esc(w.name) + ' +' + money(w.win)).join(' · ')}</div>`;
+    }
+    const bets = st ? st.bets : { main: 0, pp: 0, t3: 0 };
+    const canTap = mine && betting ? '' : ' tabindex="-1"';
+    const spots = `<div class="spots">
+      <button class="spot side" data-seat="${i}" data-spot="pp"${canTap} aria-label="Perfect Pairs box ${i + 1}"><span class="lbl">PP</span>${stackHTML(bets.pp)}</button>
+      <button class="spot main" data-seat="${i}" data-spot="main"${canTap} aria-label="Main bet box ${i + 1}"><span class="lbl">${bets.main ? '' : i + 1}</span>${stackHTML(bets.main)}</button>
+      <button class="spot side" data-seat="${i}" data-spot="t3"${canTap} aria-label="21+3 box ${i + 1}"><span class="lbl">21+3</span>${stackHTML(bets.t3)}</button>
+    </div>`;
+    let plate;
+    if (st) {
+      const turn = S.turn && S.turn.seat === i && S.phase === 'playing';
+      plate = `<div class="plate">${turn ? '<span class="ring" data-ring></span>' : ''}<b>${esc(st.name)}${st.ready && betting ? ' ✓' : ''}</b><small>${money(st.bal)}</small></div>`;
+    } else {
+      const mineSeat = myIdx();
+      const canMove = mineSeat === -1 || !S.seats[mineSeat].hands.length;
+      plate = canMove ? `<button class="sit-btn" data-sit="${i}">SIT HERE</button>` : `<div class="plate"><b class="muted">Box ${i + 1}</b><small class="muted">open</small></div>`;
+    }
+    return `<div class="${cls}" style="${style}"><div class="hands">${side}${hands}</div>${spots}${plate}</div>`;
+  }
+
+  function handHTML(s, hi, h, small) {
+    const active = S.phase === 'playing' && S.turn && S.turn.seat === s && S.turn.hand === hi;
+    const cards = h.cards.map((c, ci) => cardHTML(c, `s${s}h${hi}c${ci}`, 8 + ci * 17, 18 - ci * 7)).join('');
+    let bub = '';
+    if (h.cards.length) {
+      const t = h.total;
+      const k = h.natural ? 'bj' : t.t > 21 ? 'bust' : t.t === 21 ? 'good' : '';
+      bub = `<span class="bubble ${k}">${h.natural ? 'BJ' : fmtTotal(t, !!h.result || h.doubled)}${h.doubled ? ' ×2' : ''}</span>`;
+    }
+    let res = '';
+    if (h.result) {
+      const net = h.payout - h.bet;
+      const txt = { win: 'WIN +' + money(net), blackjack: 'BLACKJACK +' + money(net), push: 'PUSH', lose: 'LOSE', bust: 'BUST' }[h.result];
+      res = `<span class="res ${h.result}">${txt}</span>`;
+    }
+    return `<div class="hand${small ? ' small' : ''}${active ? ' active' : ''}">${cards}${bub}${res}</div>`;
+  }
+
+  function animateCards() {
+    if (reduce) { document.querySelectorAll('#stage .card[data-k]').forEach((el) => seen.set(el.dataset.k, el.dataset.st)); return; }
+    const sr = $('stage').getBoundingClientRect();
+    const present = new Set();
+    let delay = 0;
+    document.querySelectorAll('#stage .card[data-k]').forEach((el) => {
+      const k = el.dataset.k, st = el.dataset.st;
+      present.add(k);
+      const prev = seen.get(k);
+      if (prev === undefined) {
+        const r = el.getBoundingClientRect();
+        const cx = (r.left - sr.left) / scale, cy = (r.top - sr.top) / scale;
+        el.animate(
+          [{ transform: `translate(${SHOE.x - cx}px, ${SHOE.y - cy}px) rotate(-28deg) scale(.8)`, opacity: 0.85 }, { transform: 'none', opacity: 1 }],
+          { duration: 430, delay, easing: 'cubic-bezier(.2,.75,.25,1)', fill: 'backwards' }
+        );
+        delay += 60;
+        dealerGesture();
+      } else if (prev === 'down' && st === 'up') {
+        el.animate([{ transform: 'perspective(400px) rotateY(90deg)' }, { transform: 'perspective(400px) rotateY(0)' }], { duration: 340, easing: 'ease-out' });
+      }
+      seen.set(k, st);
+    });
+    for (const k of [...seen.keys()]) if (!present.has(k)) seen.delete(k);
+  }
+  let gestureT = 0;
+  function dealerGesture() {
+    const d = $('dealerFig');
+    d.classList.add('deal');
+    clearTimeout(gestureT);
+    gestureT = setTimeout(() => d.classList.remove('deal'), 380);
+  }
+
+  function bumpBets() {
+    S.seats.forEach((st, i) => {
+      if (!st) { delete prevBets[i]; return; }
+      const p = prevBets[i] || {};
+      for (const k of ['main', 'pp', 't3']) {
+        if ((st.bets[k] || 0) > (p[k] || 0)) {
+          const el = document.querySelector(`.spot[data-seat="${i}"][data-spot="${k}"] .stack`);
+          if (el && !reduce) el.animate([{ transform: 'translate(-50%,50%) scale(1.25)' }, { transform: 'translate(-50%,50%) scale(1)' }], { duration: 260, easing: 'ease-out' });
+        }
+      }
+      prevBets[i] = { ...st.bets };
+    });
+  }
+
+  /* ---------------- HUD ---------------- */
+  function statusText() {
+    if (!S) return 'Connecting…';
+    const mi = myIdx(), mine = mi >= 0 ? S.seats[mi] : null;
+    const secs = timerEnd ? Math.ceil(Math.max(0, timerEnd - performance.now()) / 1000) : 0;
+    switch (S.phase) {
+      case 'betting':
+        if (!mine) return 'Pick a free box to sit down';
+        if (!timerEnd) return 'Place your bets — the round starts with the first chip';
+        return `Place your bets · ${secs}s`;
+      case 'dealing': return 'No more bets · dealing';
+      case 'playing': {
+        const t = S.turn && S.seats[S.turn.seat];
+        if (!t) return 'Playing';
+        return isMe(S.turn.seat) ? `Your decision · ${secs}s` : `${t.name} is deciding · ${secs}s`;
+      }
+      case 'dealer': return 'Dealer plays';
+      case 'payout':
+        if (mine && mine.net != null) return mine.net > 0 ? `You won ${money(mine.net)}` : mine.net < 0 ? `You lost ${money(-mine.net)}` : 'Push — bets returned';
+        return 'Round over';
+    }
+    return '';
+  }
+
+  function cardsText(cs) {
+    return '<span class="ct">' + cs.map((c) => (c ? `<span class="${c.s === 'H' || c.s === 'D' ? 'r' : ''}">${esc(c.r)}${SUIT[c.s] || ''}</span>` : '<span class="hid">?</span>')).join('') + '</span>';
+  }
+  function canDouble(st, h) { return h.cards.length === 2 && !(h.split && h.cards[0].r === 'A') && st.bal >= h.bet; }
+  function canSplit(st, h) { return h.cards.length === 2 && cardVal(h.cards[0]) === cardVal(h.cards[1]) && st.hands.length < 4 && st.bal >= h.bet; }
+
+  function advice(st, h) {
+    const upC = S.dealer.cards[0]; if (!upC) return '';
+    const u = cardVal(upC) === 1 ? 11 : cardVal(upC);
+    const { t, soft } = h.total, D = canDouble(st, h);
+    if (canSplit(st, h)) {
+      const v = cardVal(h.cards[0]);
+      if (v === 1 || v === 8) return 'Split';
+      if ((v === 2 || v === 3 || v === 7) && u <= 7) return 'Split';
+      if (v === 6 && u <= 6) return 'Split';
+      if (v === 9 && u <= 9 && u !== 7) return 'Split';
+      if (v === 4 && (u === 5 || u === 6)) return 'Split';
+      if (v === 9) return 'Stand';
+    }
+    if (soft) {
+      if (t >= 19) return 'Stand';
+      if (t === 18) return u >= 3 && u <= 6 ? (D ? 'Double' : 'Stand') : u <= 8 ? 'Stand' : 'Hit';
+      if (t === 17) return u >= 3 && u <= 6 && D ? 'Double' : 'Hit';
+      if (t >= 15) return u >= 4 && u <= 6 && D ? 'Double' : 'Hit';
+      return u >= 5 && u <= 6 && D ? 'Double' : 'Hit';
+    }
+    if (t <= 8) return 'Hit';
+    if (t === 9) return u >= 3 && u <= 6 && D ? 'Double' : 'Hit';
+    if (t === 10) return u <= 9 && D ? 'Double' : 'Hit';
+    if (t === 11) return u <= 10 && D ? 'Double' : 'Hit';
+    if (t === 12) return u >= 4 && u <= 6 ? 'Stand' : 'Hit';
+    if (t <= 16) return u <= 6 ? 'Stand' : 'Hit';
+    return 'Stand';
+  }
+
+  function renderHUD() {
+    const mi = myIdx(), mine = mi >= 0 ? S.seats[mi] : null;
+    const el = $('controls');
+    let html = '';
+    if (!mine) {
+      const free = S.seats.map((x, i) => (x ? null : i)).filter((x) => x !== null);
+      html = free.length
+        ? `<div class="info-line">Tap <b>SIT HERE</b> on the table, or pick a box:</div><div class="group">${free.map((i) => `<button class="btn" data-sit="${i}">Box ${i + 1}</button>`).join('')}</div>`
+        : `<div class="info-line">The table is full — you're watching. Try another table name to open a new one.</div>`;
+    } else if (S.phase === 'betting') {
+      const total = mine.bets.main + mine.bets.pp + mine.bets.t3;
+      if (mine.bal < cfg.minBet && !total) {
+        html = `<div class="info-line">You're out of chips.</div><button class="btn gold" data-a="rebuy">Get another ${money(cfg.start)}</button><button class="btn" data-a="standUp">Leave box</button>`;
+      } else {
+        html = `<div class="rack">${cfg.chips.map((v) => `<button class="${v === chipSel ? 'sel' : ''}" data-chip="${v}" aria-label="Chip ${v}" ${v > mine.bal ? 'disabled' : ''}><i class="chip c${v}"></i><span>${v >= 1000 ? v / 1000 + 'K' : v}</span></button>`).join('')}</div>
+        <div class="seg">${[['main', 'Main'], ['pp', 'Perfect Pairs'], ['t3', '21+3']].map(([k, l]) => `<button class="${target === k ? 'on' : ''}" data-target="${k}">${l}</button>`).join('')}</div>
+        <div class="group">
+          <button class="btn gold" data-a="place">Bet ${money(chipSel)}</button>
+          <button class="btn" data-a="undo" ${total ? '' : 'disabled'}>Undo</button>
+          <button class="btn" data-a="clear" ${total ? '' : 'disabled'}>Clear</button>
+          <button class="btn" data-a="rebet">Rebet</button>
+          <button class="btn" data-a="double2x" ${total ? '' : 'disabled'}>2×</button>
+          <button class="btn gold" data-a="ready" ${mine.bets.main >= cfg.minBet && !mine.ready ? '' : 'disabled'}>${mine.ready ? 'Ready ✓' : 'Deal'}</button>
+          <button class="btn" data-a="standUp" ${total ? 'disabled' : ''}>Leave box</button>
+        </div>`;
+      }
+    } else if (S.phase === 'playing' && isMe(S.turn?.seat)) {
+      const h = mine.hands[S.turn.hand];
+      const vs = `<div class="info-line">You: ${cardsText(h.cards)} <b>${fmtTotal(h.total)}</b> &nbsp;·&nbsp; Dealer: ${cardsText(S.dealer.cards)}</div>`;
+      const tip = hint ? `<div class="info-line hint">Basic strategy says: <b>${advice(mine, h)}</b></div>` : '';
+      html = `${vs}${tip}<div class="group acts">
+        <button class="btn hit" data-act="hit">Hit</button>
+        <button class="btn stand" data-act="stand">Stand</button>
+        <button class="btn dbl" data-act="double" ${canDouble(mine, h) ? '' : 'disabled'}>Double</button>
+        <button class="btn spl" data-act="split" ${canSplit(mine, h) ? '' : 'disabled'}>Split</button></div>`;
+    } else {
+      const parts = [];
+      if (mine.hands.length) parts.push('You: ' + mine.hands.map((h) => cardsText(h.cards) + ' <b>' + fmtTotal(h.total, true) + '</b>').join(' · '));
+      if (S.dealer.total) parts.push('Dealer: ' + cardsText(S.dealer.cards) + ' <b>' + fmtTotal(S.dealer.total, true) + '</b>');
+      if (!mine.hands.length) parts.push('Sitting this round out — bet next round');
+      html = `<div class="info-line">${parts.join(' &nbsp;·&nbsp; ')}</div>`;
+    }
+    el.innerHTML = html;
+    $('statusText').textContent = statusText();
+    requestAnimationFrame(fit);
+  }
+
+  function renderPlayers() {
+    $('players').innerHTML = 'At the table: ' + S.online.map((p) => `<b>${esc(p.name)}</b>${p.seat != null ? ' (box ' + (p.seat + 1) + ')' : ''}`).join(', ');
+  }
+
+  /* ---------------- input ---------------- */
+  const send = (ev, data) => { if (socket) socket.emit(ev, data); };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || b.disabled || !me) return;
+    Sound.init();
+    if (b.dataset.sit != null) { send('sit', { seat: +b.dataset.sit }); Sound.play('click'); return; }
+    if (b.dataset.chip) { chipSel = +b.dataset.chip; Sound.play('chip'); renderHUD(); return; }
+    if (b.dataset.target) { target = b.dataset.target; Sound.play('click'); renderHUD(); return; }
+    if (b.dataset.spot) {
+      if (isMe(+b.dataset.seat) && S.phase === 'betting') send('bet', { spot: b.dataset.spot, amount: chipSel });
+      return;
+    }
+    if (b.dataset.act) { send('act', { a: b.dataset.act }); return; }
+    const a = b.dataset.a;
+    if (a === 'place') send('bet', { spot: target, amount: chipSel });
+    else if (a) send(a);
+  });
+  addEventListener('keydown', (e) => {
+    if (!S || e.target.tagName === 'INPUT') return;
+    const k = e.key.toLowerCase();
+    if (S.phase === 'playing' && isMe(S.turn?.seat)) {
+      const m = { h: 'hit', s: 'stand', d: 'double', p: 'split' }[k];
+      if (m) send('act', { a: m });
+    } else if (S.phase === 'betting' && k === ' ') { e.preventDefault(); send('ready'); }
+  });
+
+  /* ---------------- fx: sounds, voice, banners ---------------- */
+  let bannerT = 0;
+  function banner(text) {
+    const b = $('banner');
+    b.hidden = true; void b.offsetWidth;
+    b.textContent = text; b.hidden = false;
+    clearTimeout(bannerT);
+    bannerT = setTimeout(() => (b.hidden = true), 1900);
+  }
+  function onFx(e) {
+    switch (e.t) {
+      case 'card': Sound.play('card'); break;
+      case 'flip': Sound.play('flip'); break;
+      case 'chip': Sound.play('chip'); break;
+      case 'shuffle': Sound.play('shuffle'); banner('SHUFFLING'); Sound.say('Shuffling the shoe.'); break;
+      case 'nomore': banner('NO MORE BETS'); Sound.say('No more bets.'); break;
+      case 'bets': if (myIdx() >= 0) { banner('PLACE YOUR BETS'); Sound.say('Place your bets, please.'); } break;
+      case 'turn': if (isMe(e.seat)) { Sound.play('turn'); toast('Your turn'); } break;
+      case 'bust': Sound.play('bust'); break;
+      case 'side': toast(`${e.name}: ${e.kind}! +${money(e.win)}`, 'big'); Sound.play('big'); Sound.say(e.kind + '!'); break;
+      case 'dealerbj': banner('DEALER BLACKJACK'); Sound.say('Dealer has blackjack.'); break;
+      case 'dealerbust': banner('DEALER BUSTS'); Sound.say('Dealer busts.'); Sound.play('chips'); break;
+      case 'dealertotal': Sound.say(`Dealer has ${e.total}.`); break;
+      case 'result':
+        if (isMe(e.seat)) {
+          if (e.net > 0) { Sound.play('win'); toast(`You win ${money(e.net)}`, 'big'); }
+          else if (e.net < 0) Sound.play('lose');
+        }
+        break;
+      case 'join': addSys(`${e.name} joined the table`); break;
+      case 'leave': addSys(`${e.name} left`); break;
+      case 'rebuy': addSys(`${e.name} topped up their chips`); break;
+    }
+  }
+
+  function toast(text, kind = '') {
+    const t = document.createElement('div');
+    t.className = 'toast ' + kind;
+    t.textContent = text;
+    $('toasts').appendChild(t);
+    while ($('toasts').children.length > 3) $('toasts').firstChild.remove();
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 400); }, 2800);
+  }
+
+  /* ---------------- timer loop ---------------- */
+  function loop() {
+    requestAnimationFrame(loop);
+    if (!S) return;
+    const left = timerEnd ? Math.max(0, timerEnd - performance.now()) : 0;
+    const p = timerTotal ? left / timerTotal : 0;
+    $('tfill').style.width = (p * 100).toFixed(1) + '%';
+    $('tfill').parentElement.classList.toggle('hot', left > 0 && left < 5000);
+    const ring = document.querySelector('[data-ring]');
+    if (ring) ring.style.setProperty('--p', p.toFixed(3));
+    const sec = Math.ceil(left / 1000);
+    if (sec !== lastSec) {
+      lastSec = sec;
+      $('statusText').textContent = statusText();
+      const mineActive = (S.phase === 'betting' && myIdx() >= 0) || (S.phase === 'playing' && isMe(S.turn?.seat));
+      if (left > 0 && sec <= 5 && mineActive) Sound.play('tick');
+    }
+  }
+  requestAnimationFrame(loop);
+
+  /* ---------------- chat ---------------- */
+  function addMsg(m) {
+    const p = document.createElement('p');
+    const b = document.createElement('b'); b.textContent = m.name + ': ';
+    p.append(b, document.createTextNode(m.text));
+    pushMsg(p);
+    if ($('chat').hidden) $('chatDot').hidden = false;
+    Sound.play('click');
+  }
+  function addSys(text) { const p = document.createElement('p'); p.className = 'sys'; p.textContent = text; pushMsg(p); }
+  function pushMsg(p) { const box = $('msgs'); box.appendChild(p); while (box.children.length > 150) box.firstChild.remove(); box.scrollTop = box.scrollHeight; }
+  $('chatForm').addEventListener('submit', (e) => { e.preventDefault(); const v = $('chatIn').value.trim(); if (v) send('chat', { text: v }); $('chatIn').value = ''; });
+  $('btnChat').addEventListener('click', () => { $('chat').hidden = !$('chat').hidden; $('chatDot').hidden = true; if (!$('chat').hidden) $('chatIn').focus(); });
+  $('chatClose').addEventListener('click', () => ($('chat').hidden = true));
+
+  /* ---------------- settings ---------------- */
+  $('btnInfo').addEventListener('click', () => ($('info').hidden = false));
+  $('infoClose').addEventListener('click', () => ($('info').hidden = true));
+  $('info').addEventListener('click', (e) => { if (e.target === $('info')) $('info').hidden = true; });
+  const bindOpt = (id, key) => { const c = $(id); c.checked = !!Sound.opts[key]; c.addEventListener('change', () => Sound.set(key, c.checked)); };
+  bindOpt('optSfx', 'sfx'); bindOpt('optVoice', 'voice'); bindOpt('optAmb', 'amb');
+  $('optHint').checked = hint;
+  $('optHint').addEventListener('change', (e) => { hint = e.target.checked; try { localStorage.setItem('arza-hint', hint ? '1' : '0'); } catch {} if (S) renderHUD(); });
+  const syncMute = () => { $('waves').style.opacity = Sound.opts.muted ? 0.15 : 1; };
+  $('btnSound').addEventListener('click', () => { Sound.init(); Sound.set('muted', !Sound.opts.muted); syncMute(); });
+  syncMute();
+})();
