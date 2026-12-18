@@ -30,7 +30,20 @@ const CFG = {
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
-app.use(express.static(path.join(__dirname, 'public')));
+// every start gets a new version tag so phones never keep an old copy of the game
+const VERSION = Date.now().toString(36);
+const INDEX = path.join(__dirname, 'public', 'index.html');
+function sendIndex(_req, res) {
+  res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.type('html').send(fs.readFileSync(INDEX, 'utf8').replace(/__V__/g, VERSION));
+}
+app.get(['/', '/index.html'], sendIndex);
+app.use(express.static(path.join(__dirname, 'public'), {
+  index: false,
+  setHeaders: (res, file) => {
+    if (/\.(js|css|html|json)$/.test(file)) res.set('Cache-Control', 'no-cache');
+  },
+}));
 app.get('/health', (_q, r) => r.send('ok'));
 
 /* ---------------- balances (saved to data.json) ---------------- */
@@ -199,6 +212,7 @@ class Table {
   startTimerIfNeeded() { if (!this.timerEnd) this.setTimer(CFG.betSeconds, () => this.closeBets()); }
   bet(p, seat, spot, amount) {
     if (this.phase !== 'betting') return 'Bets are closed';
+    if (!Number.isInteger(seat)) seat = this.myBoxes(p)[0]?.i; // older pages don't say which seat
     const b = this.boxes[seat];
     if (!b || b.key !== p.key) return 'Take this seat first';
     if (!['main', 'pp', 't3'].includes(spot)) return 'Invalid bet spot';
@@ -510,7 +524,7 @@ class Table {
     activeKeys.set(key, socket.id);
     socket.join(this.room);
     socket.data.p = p; socket.data.t = this;
-    socket.emit('welcome', { key, name, cfg: { chips: CFG.chips, minBet: CFG.minBet, maxBet: CFG.maxBet, maxSide: CFG.maxSide, seats: CFG.seats, start: CFG.startBalance, maxSeats: CFG.maxSeatsPerPlayer } });
+    socket.emit('welcome', { key, name, v: VERSION, cfg: { chips: CFG.chips, minBet: CFG.minBet, maxBet: CFG.maxBet, maxSide: CFG.maxSide, seats: CFG.seats, start: CFG.startBalance, maxSeats: CFG.maxSeatsPerPlayer } });
     this.fx('join', { name });
     this.push();
   }

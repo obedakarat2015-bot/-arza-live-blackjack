@@ -46,6 +46,7 @@
     socket = io({ transports: ['websocket', 'polling'] });
     socket.on('connect', () => socket.emit('join', { name, table }));
     socket.on('welcome', (w) => {
+      if (w.v && window.APP_V && w.v !== window.APP_V && !window.APP_V.includes('__')) { location.reload(); return; } // a newer version was deployed
       me = w; cfg = w.cfg;
       try { localStorage.setItem('arza-name', name); } catch {}
       $('join').hidden = true; $('app').hidden = false;
@@ -121,8 +122,8 @@
     return `<div class="card${red ? ' red' : ''}" data-k="${key}" data-st="up" style="${style}" aria-label="${r}${s}"><div class="ix">${r}<i>${s}</i></div>${mid}<div class="ix b">${r}<i>${s}</i></div></div>`;
   }
 
-  const DEN = [1000, 500, 100, 25, 5];
-  const CHIPC = { 5: ['#e1322f', '#a3161a', '#fff'], 25: ['#1fa35a', '#0e6a37', '#fff'], 100: ['#2b2b30', '#0c0c0f', '#ffd866'], 500: ['#8a46d6', '#5a2399', '#fff'], 1000: ['#f3b21f', '#b97a05', '#2a1a05'] };
+  const DEN = [25000, 5000, 1000, 500, 100, 25, 5];
+  const CHIPC = { 5: ['#e1322f', '#a3161a', '#fff'], 25: ['#1fa35a', '#0e6a37', '#fff'], 100: ['#2b2b30', '#0c0c0f', '#ffd866'], 500: ['#8a46d6', '#5a2399', '#fff'], 1000: ['#f3b21f', '#b97a05', '#2a1a05'], 5000: ['#e0569a', '#9c225e', '#fff'], 25000: ['#16a9bd', '#0b6672', '#fff'] };
   const chipLabel = (v) => (v >= 1000 ? v / 1000 + 'K' : String(v));
   // a casino chip drawn in SVG: edge inserts, dashed inner ring, value in the centre and a little shine
   function chipSVG(v, label = true) {
@@ -374,10 +375,11 @@
             ${right}
           </div>
           ${tabs}
+          <div class="betnote">Tap a spot to bet <b>${money(chipSel)}</b>${seats.length > 1 ? ' on <b>seat ' + (mi + 1) + '</b>' : ''}</div>
           <div class="mybox">
-            ${[['pp', 'PAIRS', 'side'], ['main', 'SEAT ' + (mi + 1), 'main'], ['t3', '21+3', 'side']].map(([k, l, c]) => `<button class="mspot ${c}" data-spot="${k}" data-seat="${mi}"><small>${l}</small><b>${mine.bets[k] ? money(mine.bets[k]) : '+'}</b></button>`).join('')}
-            <button class="link" data-a="standUp" ${mine.bets.main + mine.bets.pp + mine.bets.t3 ? 'disabled' : ''}>Leave seat</button>
-          </div>`;
+            ${[['pp', 'PAIRS', 'side'], ['main', 'BET', 'main'], ['t3', '21+3', 'side']].map(([k, l, c]) => `<button class="mspot ${c}${mine.bets[k] ? ' has' : ''}" data-spot="${k}" data-seat="${mi}"><small>${l}</small>${mine.bets[k] ? `<span class="mchip">${chipSVG(DEN.find((d) => mine.bets[k] >= d) || 5)}</span><b>${money(mine.bets[k])}</b>` : '<b class="plus">+</b>'}</button>`).join('')}
+          </div>
+          <div class="betfoot"><button class="link" data-a="standUp" ${mine.bets.main + mine.bets.pp + mine.bets.t3 ? 'disabled' : ''}>Leave seat ${seats.length > 1 ? mi + 1 : ''}</button></div>`;
       }
     } else if (S.phase === 'insurance' && seats.some((i) => S.seats[i].hands.length)) {
       const open = seats.filter((i) => S.seats[i].hands.length && !S.seats[i].insAnswered);
