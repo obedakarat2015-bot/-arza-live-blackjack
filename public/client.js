@@ -118,13 +118,31 @@
   }
 
   const DEN = [1000, 500, 100, 25, 5];
+  const CHIPC = { 5: ['#e1322f', '#a3161a', '#fff'], 25: ['#1fa35a', '#0e6a37', '#fff'], 100: ['#2b2b30', '#0c0c0f', '#ffd866'], 500: ['#8a46d6', '#5a2399', '#fff'], 1000: ['#f3b21f', '#b97a05', '#2a1a05'] };
+  const chipLabel = (v) => (v >= 1000 ? v / 1000 + 'K' : String(v));
+  // a casino chip drawn in SVG: edge inserts, dashed inner ring, value in the centre and a little shine
+  function chipSVG(v, label = true) {
+    const [a, b, t] = CHIPC[v] || CHIPC[5];
+    const ins = [0, 45, 90, 135, 180, 225, 270, 315].map((r) => `<rect x="45" y="1.5" width="10" height="13" rx="1.5" transform="rotate(${r} 50 50)"/>`).join('');
+    return `<svg class="chipsvg" viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="52" r="48" fill="rgba(0,0,0,.35)"/>
+      <circle cx="50" cy="50" r="48" fill="${a}"/>
+      <g fill="#f6f6f2">${ins}</g>
+      <circle cx="50" cy="50" r="48" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="2"/>
+      <circle cx="50" cy="50" r="33" fill="${b}"/>
+      <circle cx="50" cy="50" r="33" fill="none" stroke="#f6f6f2" stroke-width="2.5" stroke-dasharray="5 4"/>
+      <circle cx="50" cy="50" r="27" fill="${a}"/>
+      ${label ? `<text x="50" y="${chipLabel(v).length > 2 ? 59 : 60}" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="800" font-size="${chipLabel(v).length > 2 ? 22 : 27}" fill="${t}">${chipLabel(v)}</text>` : ''}
+      <ellipse cx="38" cy="28" rx="26" ry="13" fill="#fff" opacity=".16" transform="rotate(-25 38 28)"/>
+    </svg>`;
+  }
   function stackHTML(amount) {
     if (!amount) return '';
     let a = amount; const chips = [];
     for (const d of DEN) while (a >= d && chips.length < 6) { chips.push(d); a -= d; }
     if (!chips.length) chips.push(5);
     chips.reverse();
-    return `<div class="stack">${chips.map((d, i) => `<i class="chip c${d}" style="top:${-i * 4}px"></i>`).join('')}<span class="amt">${money(amount)}</span></div>`;
+    return `<div class="stack">${chips.map((d, i) => `<span class="chipw" style="top:${-i * 4}px">${chipSVG(d, i === chips.length - 1)}</span>`).join('')}<span class="amt">${money(amount)}</span></div>`;
   }
 
   /* ---------------- render ---------------- */
@@ -176,8 +194,8 @@
     const bets = st ? st.bets : { main: 0, pp: 0, t3: 0 };
     const canTap = mine && betting ? '' : ' tabindex="-1"';
     const spots = `<div class="spots">
-      <button class="spot side" data-seat="${i}" data-spot="pp"${canTap} aria-label="Perfect Pairs box ${i + 1}"><span class="lbl">PP</span>${stackHTML(bets.pp)}</button>
-      <button class="spot main" data-seat="${i}" data-spot="main"${canTap} aria-label="Main bet box ${i + 1}"><span class="lbl">${bets.main ? '' : i + 1}</span>${stackHTML(bets.main)}</button>
+      <button class="spot side" data-seat="${i}" data-spot="pp"${canTap} aria-label="Perfect Pairs box ${i + 1}"><span class="lbl">PAIRS</span>${stackHTML(bets.pp)}</button>
+      <button class="spot main" data-seat="${i}" data-spot="main"${st ? '' : ` data-sit="${i}"`}${canTap} aria-label="Main bet seat ${i + 1}"><span class="lbl">${bets.main ? '' : i + 1}</span>${stackHTML(bets.main)}</button>
       <button class="spot side" data-seat="${i}" data-spot="t3"${canTap} aria-label="21+3 box ${i + 1}"><span class="lbl">21+3</span>${stackHTML(bets.t3)}</button>
     </div>`;
     let plate;
@@ -187,7 +205,7 @@
     } else {
       const mineSeat = myIdx();
       const canMove = mineSeat === -1 || !S.seats[mineSeat].hands.length;
-      plate = canMove ? `<button class="sit-btn" data-sit="${i}">SIT HERE</button>` : `<div class="plate"><b class="muted">Seat ${i + 1}</b><small class="muted">open</small></div>`;
+      plate = canMove ? `<button class="sit-btn" data-sit="${i}">+ SIT</button>` : `<div class="plate empty-p"><small>SEAT ${i + 1}</small></div>`;
     }
     return `<div class="${cls}" style="${style}"><div class="hands">${side}${hands}</div>${spots}${plate}</div>`;
   }
@@ -338,7 +356,7 @@
         const right = total ? rnd('data-a="double2x"', '×2', 'Double', 'gold') : rnd('data-a="rebet"', '↻', 'Rebet', '', !mine.last && false);
         html = `<div class="ctray">
             ${rnd('data-a="undo"', '↶', 'Undo', '', !total)}
-            <div class="rack">${cfg.chips.map((v) => `<button class="${v === chipSel ? 'sel' : ''}" data-chip="${v}" aria-label="Chip ${v}" ${v > mine.bal ? 'disabled' : ''}><i class="chip c${v}"></i><span>${v >= 1000 ? v / 1000 + 'K' : v}</span></button>`).join('')}</div>
+            <div class="rack">${cfg.chips.map((v) => `<button class="${v === chipSel ? 'sel' : ''}" data-chip="${v}" aria-label="Chip ${v}" ${v > mine.bal ? 'disabled' : ''}>${chipSVG(v)}</button>`).join('')}</div>
             ${right}
           </div>
           <div class="mybox">

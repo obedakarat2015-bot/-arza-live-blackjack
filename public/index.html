@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dr Joker · Live Blackjack</title>
 <meta name="description" content="Multiplayer live-style blackjack with play money. Sit with friends at a 7-box table.">
-<meta name="theme-color" content="#120806">
+<meta name="theme-color" content="#1b2566">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -114,9 +114,9 @@
       <!-- felt -->
       <svg class="felt l" viewBox="0 0 1200 700" aria-hidden="true">
         <defs>
-          <radialGradient id="feltG" cx="50%" cy="28%" r="80%"><stop offset="0" stop-color="#c62a34"/><stop offset=".55" stop-color="#9c1620"/><stop offset="1" stop-color="#5e0a11"/></radialGradient>
-          <linearGradient id="railG" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3b1d10"/><stop offset="1" stop-color="#160904"/></linearGradient>
-          <linearGradient id="woodG" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#6a3b1d"/><stop offset="1" stop-color="#2b1407"/></linearGradient>
+          <radialGradient id="feltG" cx="50%" cy="28%" r="80%"><stop offset="0" stop-color="#5470e6"/><stop offset=".55" stop-color="#3550c2"/><stop offset="1" stop-color="#22348f"/></radialGradient>
+          <linearGradient id="railG" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2a3a9a"/><stop offset="1" stop-color="#1c2a7c"/></linearGradient>
+          <linearGradient id="woodG" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#121a4d"/><stop offset="1" stop-color="#0a1033"/></linearGradient>
           <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .09 0"/><feComposite in2="SourceGraphic" operator="in"/></filter>
           <path id="arc1" d="M370 300 A230 145 0 0 0 830 300"/>
           <path id="arc2" d="M318 300 A282 182 0 0 0 882 300"/>
@@ -126,9 +126,11 @@
         <path d="M-60 284 A660 450 0 0 0 1260 284" fill="none" stroke="#5a2c14" stroke-width="4"/>
         <path d="M-14 292 A614 408 0 0 0 1214 292 Z" fill="url(#feltG)"/>
         <path d="M-14 292 A614 408 0 0 0 1214 292 Z" fill="#fff" filter="url(#grain)"/>
-        <path d="M-14 292 A614 408 0 0 0 1214 292" fill="none" stroke="#d8b46a" stroke-opacity=".55" stroke-width="2"/>
+        <path d="M-14 292 A614 408 0 0 0 1214 292" fill="none" stroke="#c9d4ff" stroke-opacity=".45" stroke-width="2"/>
         <rect x="-20" y="270" width="1240" height="24" fill="url(#woodG)"/>
-        <rect x="-20" y="292" width="1240" height="3" fill="#d8b46a" opacity=".5"/>
+        <rect x="-20" y="292" width="1240" height="2" fill="#9fb2ff" opacity=".5"/>
+        <path class="print" d="M300 300 A300 196 0 0 0 900 300"/>
+        <path class="print" d="M300 300 L250 288 M900 300 L950 288"/>
         <text class="felt-big"><textPath href="#arc1" startOffset="50%" text-anchor="middle">BLACKJACK PAYS 3 TO 2</textPath></text>
         <text class="felt-mid"><textPath href="#arc2" startOffset="50%" text-anchor="middle">Dealer must stand on 17 and must draw to 16</textPath></text>
         <text class="felt-small"><textPath href="#arc3" startOffset="50%" text-anchor="middle">INSURANCE PAYS 2 TO 1  ·  PERFECT PAIRS 25 TO 1  ·  21+3 100 TO 1</textPath></text>

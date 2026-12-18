@@ -335,3 +335,85 @@ button:disabled{opacity:.35;cursor:default}
 .app.port .info-line.dup{display:none}
 .app.port .toasts{top:auto;bottom:calc(140px + env(safe-area-inset-bottom))}
 .app.port .toast{font-size:14px;padding:7px 12px}.app.port .toast.big{font-size:15px}
+
+/* ================= blue live-studio theme ================= */
+:root{--gold2:#f5c542;--mute:#b9c3ee;--line:rgba(160,180,255,.25);--panel:rgba(16,22,70,.9)}
+body{background:#141c55}
+.join{background:radial-gradient(60% 45% at 50% 25%,rgba(90,220,255,.25),transparent 70%),radial-gradient(120% 80% at 50% 110%,#3550c2 0%,#1b2566 55%,#0d1340 100%)}
+.join h1{color:#fff}
+.join input,.chat-f input{background:rgba(10,14,50,.5)}
+.btn.gold,.rnd.gold .ic{background:linear-gradient(#ffd866,#e8a91f);border-color:#ffe9a3;color:#2a1a05}
+.top{background:#121a52;border-bottom-color:rgba(160,180,255,.18)}
+.brand b{color:#fff}
+.app{background:#141c55}
+/* studio */
+.wall{background:
+  linear-gradient(180deg,rgba(5,8,35,.7),rgba(5,8,35,.1) 35%,rgba(5,8,35,.35) 44%),
+  repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 2px,transparent 2px 60px),
+  repeating-linear-gradient(0deg,rgba(255,255,255,.05) 0 2px,transparent 2px 60px),
+  linear-gradient(180deg,#1a2a8f,#0f1a5c 60%,#0b1240)}
+.bokeh{inset:0;filter:none;animation:none;background:
+  linear-gradient(90deg,transparent 0 3%,rgba(80,240,255,.85) 3% 30%,transparent 30%) 0 38%/100% 6px no-repeat,
+  linear-gradient(90deg,transparent 0 70%,rgba(80,240,255,.85) 70% 97%,transparent 97%) 0 34%/100% 6px no-repeat,
+  radial-gradient(40% 6% at 16% 38.5%,rgba(80,240,255,.45),transparent 70%),
+  radial-gradient(40% 6% at 84% 34.5%,rgba(80,240,255,.45),transparent 70%),
+  radial-gradient(circle at 12% 14%,rgba(255,255,255,.35) 0 6px,transparent 18px),
+  radial-gradient(circle at 88% 12%,rgba(255,255,255,.3) 0 6px,transparent 18px)}
+.spot-light{background:radial-gradient(50% 50% at 50% 50%,rgba(200,215,255,.3),transparent 70%)}
+.dealer-tag{background:rgba(10,14,50,.6)}
+.dealer-tag b{color:#7fe6ff}
+/* printed felt */
+.felt text{fill:#eef2ff}
+.felt-mid{fill:#eef2ff!important}
+.felt .print{fill:none;stroke:#eef2ff;stroke-opacity:.6;stroke-width:2.5}
+.shoe-face{background:linear-gradient(135deg,rgba(220,235,255,.55),rgba(160,190,240,.25));border:1px solid rgba(255,255,255,.6);backdrop-filter:blur(2px)}
+.shoe span{color:#0d1340}
+.tray{background:linear-gradient(135deg,rgba(220,235,255,.45),rgba(160,190,240,.15));border-color:rgba(255,255,255,.55)}
+/* seats printed on the felt */
+.spot{border:2px solid rgba(238,242,255,.6);color:rgba(238,242,255,.8);font-family:Inter,sans-serif;background:none}
+.spot.main{width:70px;height:70px;border-radius:50%;font-size:18px;box-shadow:inset 0 0 0 7px rgba(238,242,255,.12)}
+.spot.side{width:34px;height:34px;font-size:7.5px;font-weight:800;letter-spacing:.3px}
+.seat.mine .spot{border-color:#ffe08a;box-shadow:0 0 14px rgba(255,224,138,.45),inset 0 0 0 7px rgba(255,224,138,.15)}
+.seat.empty .spot{opacity:.75}
+.plate{background:none;border:0;padding:2px 6px;margin-top:10px}
+.plate b{font-size:15px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.plate small{color:#f5c542;text-shadow:0 1px 3px rgba(0,0,0,.6)}
+.seat.mine .plate{background:rgba(10,14,50,.55);border:1px solid rgba(255,224,138,.6)}
+.plate .ring{border-radius:10px}
+.empty-p small{color:rgba(238,242,255,.55)!important;font-size:11px;letter-spacing:1px}
+.sit-btn{margin-top:10px;background:rgba(10,14,50,.35);border:1px solid rgba(238,242,255,.5);color:#fff;font-size:12px}
+.bubble{background:#fff;color:#111;border-color:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.bubble.good{background:#2fbf71;color:#fff;border-color:#2fbf71}
+.bubble.bust{background:#e0443f;color:#fff;border-color:#e0443f}
+.banner{background:none;border:0;box-shadow:none;color:#fff;font:500 34px Inter;letter-spacing:1px;text-shadow:0 2px 10px rgba(0,0,0,.5)}
+/* bottom area */
+.hud{background:linear-gradient(#1f2a78,#18215f);border-top-color:rgba(160,180,255,.18)}
+.hud[data-phase=betting] .status{background:linear-gradient(90deg,rgba(47,191,113,.35),rgba(47,191,113,.06))}
+.secs{border-color:#fff;color:#fff}
+.tbar i{background:linear-gradient(90deg,#7fe6ff,#fff)}
+.rnd .ic{background:#1b2463;border:1px solid rgba(255,255,255,.14)}
+.mspot{border-color:rgba(238,242,255,.6);color:#eef2ff}
+.wallet small{color:#b9c3ee}
+.icon,.icon.big{background:#1b2463;border:1px solid rgba(255,255,255,.1)}
+.app.port .hud{background:linear-gradient(180deg,#30429c 0%,#3a4cad 45%,#3446a6 100%)}
+.app.port .status{font:400 30px Inter;color:#fff;letter-spacing:.5px}
+.app.port .secs{border-width:3px}
+.app.port .mh small{font-weight:600}
+.app.port .mh .bubble{font-size:17px}
+.foot-info{font-size:16px}
+.foot-info span{color:#fff}
+.modal-card,.chat{background:#151d5a}
+.modal-card h2,.modal-card h3{color:#fff}
+.toast{background:rgba(16,22,70,.95)}
+.toast.big{background:linear-gradient(#ffd866,#e8a91f)}
+
+/* chips */
+.chipsvg{display:block;width:100%;height:100%;overflow:visible}
+.stack .chipw{position:absolute;left:0;width:100%;height:100%;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}
+.rack button{border-radius:50%;filter:drop-shadow(0 4px 6px rgba(0,0,0,.45))}
+.rack button.sel{transform:translateY(-8px) scale(1.08);filter:drop-shadow(0 0 10px rgba(255,236,160,.95)) drop-shadow(0 6px 8px rgba(0,0,0,.5))}
+.rack button:disabled{opacity:.35}
+.stack{width:48px;height:48px}
+.spot.side .stack{width:30px;height:30px}
+.stack .amt{background:rgba(8,12,40,.8)}
+.app.port .rack button{width:58px;height:58px}.app.port .rack{gap:4px}
